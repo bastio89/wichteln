@@ -21,7 +21,7 @@ export default async function InviteQrPage({ params }: { params: Promise<{ id: s
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-[3vh] overflow-auto p-6 text-center text-on-dark"
+      className="safe-area-p-6 fixed inset-0 z-50 flex flex-col items-center justify-center gap-[3vh] overflow-auto text-center text-on-dark"
       style={{
         background:
           "radial-gradient(1200px 600px at 80% -10%, var(--bg-glow), transparent 60%), linear-gradient(180deg, var(--bg-1), var(--bg-2))",
@@ -30,7 +30,7 @@ export default async function InviteQrPage({ params }: { params: Promise<{ id: s
       <ThemeSetter theme={group.theme} />
       <Link
         href={`/gruppen/${id}`}
-        className="btn btn-ghost-dark btn-sm absolute top-4 right-4 opacity-60 hover:opacity-100"
+        className="btn btn-ghost-dark btn-sm absolute top-[max(1rem,env(safe-area-inset-top))] right-[max(1rem,env(safe-area-inset-right))] opacity-60 hover:opacity-100"
         aria-label="Schließen"
       >
         ✕ Schließen

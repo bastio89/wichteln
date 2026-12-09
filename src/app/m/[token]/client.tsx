@@ -65,7 +65,7 @@ export function ReplayReveal({ style, receivers, pool }: { style: RevealStyle; r
       </button>
     );
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4" onClick={() => setOpen(false)}>
+    <div className="safe-area-p-4 fixed inset-0 z-50 grid place-items-center bg-black/70" onClick={() => setOpen(false)}>
       <div className="card w-full max-w-md" onClick={(e) => e.stopPropagation()}>
         <RevealByStyle key={key} style={style} load={async () => receivers} pool={pool} />
         <div className="mt-4 flex justify-center gap-2">

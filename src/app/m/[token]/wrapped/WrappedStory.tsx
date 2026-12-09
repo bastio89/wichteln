@@ -288,7 +288,7 @@ export function WrappedStory({ data, backHref }: { data: WrappedData; backHref: 
 
   const slide = slides[index];
   return (
-    <div className="fixed inset-0 z-40 flex select-none flex-col text-white" style={{ background: slide.bg }}>
+    <div className="safe-area fixed inset-0 z-40 flex select-none flex-col text-white" style={{ background: slide.bg }}>
       <div className="flex gap-1 px-3 pt-3">
         {slides.map((sl, i) => (
           <div key={sl.key} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">

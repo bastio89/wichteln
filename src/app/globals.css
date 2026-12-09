@@ -388,3 +388,25 @@ h3,
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------- Sicherheitsabstände (iPhone-App)
+   Als App vom Home-Bildschirm ist die Statusleiste durchsichtig („black-translucent“) und die Seite
+   reicht bis unter Statusleiste, Dynamic Island und Home-Balken. Diese Utilities halten den Inhalt frei.
+   Im normalen Browser sind die Abstände 0 – dort ändert sich nichts. */
+@utility safe-area {
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+/* wie p-N, aber mindestens so groß wie der Sicherheitsabstand */
+@utility safe-area-p-* {
+  padding-top: max(--spacing(--value(integer)), env(safe-area-inset-top));
+  padding-right: max(--spacing(--value(integer)), env(safe-area-inset-right));
+  padding-bottom: max(--spacing(--value(integer)), env(safe-area-inset-bottom));
+  padding-left: max(--spacing(--value(integer)), env(safe-area-inset-left));
+}
+@utility safe-area-px-* {
+  padding-right: max(--spacing(--value(integer)), env(safe-area-inset-right));
+  padding-left: max(--spacing(--value(integer)), env(safe-area-inset-left));
+}

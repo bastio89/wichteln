@@ -33,7 +33,7 @@ export function ShowScreen({ token }: { token: string }) {
   return (
     <div className="fixed inset-0 z-40 overflow-y-auto bg-[radial-gradient(ellipse_at_top,#1d3b6e_0%,#0b1a36_55%,#050d1f_100%)] text-on-dark">
       {state && <ThemeSetter theme={state.theme} />}
-      <div className="mx-auto flex min-h-full max-w-6xl flex-col px-4 py-4 sm:px-8">
+      <div className="safe-area-p-4 sm:safe-area-px-8 mx-auto flex min-h-full max-w-6xl flex-col">
         <header className="flex items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-accent">

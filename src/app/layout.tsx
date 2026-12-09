@@ -35,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="antialiased">
         <FxProvider>
           <Snowfall />
-          <div className="relative z-10 flex min-h-dvh flex-col">
+          <div className="safe-area relative z-10 flex min-h-dvh flex-col">
             <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 pt-4 pb-2 sm:px-6 print:hidden">
               <Logo />
               <div className="flex items-center gap-2">

@@ -263,13 +263,13 @@ export function PhotoBooth({
       </button>
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center"
+          className="safe-area-p-3 fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-label="Profilbild"
           onClick={(e) => e.target === e.currentTarget && !busy && close()}
         >
-          <div className="card max-h-[94dvh] w-full max-w-md space-y-4 overflow-y-auto">
+          <div className="card max-h-full w-full max-w-md space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-bold">📸 Dein Wichtel-Bild</h2>
               <button type="button" className="btn btn-ghost btn-sm" onClick={close} aria-label="Schließen" disabled={busy}>
