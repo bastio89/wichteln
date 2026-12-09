@@ -9,6 +9,7 @@ import { useFx } from "@/components/fx/FxProvider";
 import { byId, FullscreenButton, Leaderboard, PersonChip, useSuspense, type Person } from "@/components/live/bits";
 import { useLiveState } from "@/components/live/useLiveState";
 import { ThemeSetter } from "@/components/ThemeSetter";
+import { Avatar } from "@/components/ui/Avatar";
 import type { PublicLiveState } from "@/lib/live";
 
 type ScreenState = PublicLiveState & { screen: true; groupId: string };
@@ -138,7 +139,13 @@ function DrawScreen({ s, busy, act }: { s: DrawState; busy: boolean; act: (a: st
     <div className="space-y-8">
       <AnimatePresence mode="wait">
         {s.state.phase === "lobby" && (
-          <motion.section key="lobby" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
+          <motion.section
+            key="lobby"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="text-center"
+          >
             <h2 className="font-display text-4xl font-bold sm:text-6xl">Gleich wird gezogen! 🎲</h2>
             <p className="mx-auto mt-3 max-w-2xl text-lg opacity-85 sm:text-xl">
               Öffnet alle euren persönlichen Wichtel-Link auf dem Handy und tippt auf <b>„Zur Live-Show“</b>. Wer da ist, leuchtet
@@ -151,7 +158,13 @@ function DrawScreen({ s, busy, act }: { s: DrawState; busy: boolean; act: (a: st
         )}
 
         {s.state.phase === "ziehen" && (
-          <motion.section key={`turn-${s.state.index}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="text-center">
+          <motion.section
+            key={`turn-${s.state.index}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="text-center"
+          >
             {justDrew ? (
               <div>
                 <PersonChip p={justDrew} size="xl" />
@@ -166,16 +179,25 @@ function DrawScreen({ s, busy, act }: { s: DrawState; busy: boolean; act: (a: st
                   <PersonChip p={current} size="xl" highlight />
                 </div>
                 <p className="mt-4 text-xl opacity-90">
-                  {present.has(current.id) ? "Zieh dein Los auf deinem Handy! 📱" : `${current.name} ist noch nicht in der Show. Warten oder überspringen?`}
+                  {present.has(current.id)
+                    ? "Zieh dein Los auf deinem Handy! 📱"
+                    : `${current.name} ist noch nicht in der Show. Warten oder überspringen?`}
                 </p>
-                <p className="mt-1 text-sm opacity-70">Los {s.state.index + 1} von {s.state.order.length}</p>
+                <p className="mt-1 text-sm opacity-70">
+                  Los {s.state.index + 1} von {s.state.order.length}
+                </p>
               </div>
             ) : null}
           </motion.section>
         )}
 
         {fertig && (
-          <motion.section key="fertig" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="text-center">
+          <motion.section
+            key="fertig"
+            initial={{ scale: 0.8, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            className="text-center"
+          >
             <div className="text-8xl">🎉</div>
             <h2 className="mt-2 font-display text-4xl font-bold sm:text-6xl">
               {undrawn.length === 0 ? "Alle Lose sind gezogen!" : "Die Ziehung ist durch!"}
@@ -196,7 +218,9 @@ function DrawScreen({ s, busy, act }: { s: DrawState; busy: boolean; act: (a: st
               <PersonChip
                 p={m}
                 size="md"
-                dim={s.state.phase === "lobby" ? !present.has(m.id) : !drawn.has(m.id) && m.id !== s.current && !queue.includes(m.id)}
+                dim={
+                  s.state.phase === "lobby" ? !present.has(m.id) : !drawn.has(m.id) && m.id !== s.current && !queue.includes(m.id)
+                }
                 done={drawn.has(m.id)}
               />
             </div>
@@ -220,13 +244,18 @@ function DrawScreen({ s, busy, act }: { s: DrawState; busy: boolean; act: (a: st
           className={clsx("btn", fertig ? "btn-accent btn-lg" : "btn-ghost-dark")}
           disabled={busy}
           onClick={() => {
-            if (fertig || confirm("Show wirklich beenden? Wer noch nicht gezogen hat, öffnet sein Los dann über den Link.")) void act("end");
+            if (fertig || confirm("Show wirklich beenden? Wer noch nicht gezogen hat, öffnet sein Los dann über den Link."))
+              void act("end");
           }}
         >
           {fertig ? "Show beenden" : "Show abbrechen"}
         </button>
       </div>
-      {!sound && <p className="text-center text-sm opacity-60">Tipp: Ton oben rechts einschalten – mit Trommelwirbel macht&apos;s mehr Spaß.</p>}
+      {!sound && (
+        <p className="text-center text-sm opacity-60">
+          Tipp: Ton oben rechts einschalten – mit Trommelwirbel macht&apos;s mehr Spaß.
+        </p>
+      )}
     </div>
   );
 }
@@ -270,7 +299,13 @@ function ResolveScreen({ s, busy, act }: { s: ResolveState; busy: boolean; act: 
     <div className="space-y-8">
       <AnimatePresence mode="wait">
         {phase === "lobby" && (
-          <motion.section key="lobby" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-center">
+          <motion.section
+            key="lobby"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="text-center"
+          >
             <h2 className="font-display text-4xl font-bold sm:text-6xl">Wer hat wen beschenkt? 🎁</h2>
             <p className="mx-auto mt-3 max-w-2xl text-lg opacity-85 sm:text-xl">
               Wir decken nacheinander auf, wer wessen Wichtel war – und sehen, wer am besten geraten hat. Auf euren Handys läuft
@@ -280,7 +315,13 @@ function ResolveScreen({ s, busy, act }: { s: ResolveState; busy: boolean; act: 
         )}
 
         {(phase === "raten" || phase === "enthuellt") && receiver && (
-          <motion.section key={`r-${s.state.index}`} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="text-center">
+          <motion.section
+            key={`r-${s.state.index}`}
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="text-center"
+          >
             <p className="text-sm font-bold uppercase tracking-[0.25em] text-accent">
               {s.state.index + 1} von {s.state.order.length}
             </p>
@@ -317,16 +358,24 @@ function ResolveScreen({ s, busy, act }: { s: ResolveState; busy: boolean; act: 
                       key={g}
                       className={clsx(
                         "rounded-full px-3 py-1 font-bold",
-                        showResult ? (givers.includes(g) ? "bg-secondary text-white" : "bg-white/15 line-through opacity-70") : "bg-white/15",
+                        showResult
+                          ? givers.includes(g)
+                            ? "bg-secondary text-white"
+                            : "bg-white/15 line-through opacity-70"
+                          : "bg-white/15",
                       )}
                     >
-                      {people.get(g)?.avatar} {people.get(g)?.name}
+                      <Avatar emoji={people.get(g)?.avatar ?? ""} photoId={people.get(g)?.photoId} /> {people.get(g)?.name}
                     </span>
                   ))}
                 </div>
               )}
               {showResult && s.currentGuesses.length > 0 && (
-                <motion.p initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-3 font-display text-3xl font-bold text-accent">
+                <motion.p
+                  initial={{ scale: 0.6, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  className="mt-3 font-display text-3xl font-bold text-accent"
+                >
                   {correct ? "Richtig getippt! 🕵️" : "Daneben! 🙈"}
                 </motion.p>
               )}

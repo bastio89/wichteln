@@ -35,7 +35,9 @@ import {
 import { Countdown } from "@/components/ui/Countdown";
 import { CopyButton } from "@/components/ui/Share";
 import { ThemeSetter } from "@/components/ThemeSetter";
-import { linkAccountAction } from "./actions";
+import { linkAccountAction, removeAvatarPhotoAction, saveAvatarPhotoAction } from "./actions";
+import { Avatar, avatarSrc } from "@/components/ui/Avatar";
+import { PhotoBooth } from "@/components/photo/PhotoBooth";
 import { PushToggle, RememberLink } from "./client";
 import {
   GivingSection,
@@ -97,17 +99,19 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       id: members.id,
       name: members.name,
       avatar: members.avatar,
+      photoId: members.photoId,
       guardianMemberId: members.guardianMemberId,
       tokenEnc: members.tokenEnc,
     })
     .from(members)
     .where(and(eq(members.groupId, group.id), isNull(members.removedAt)))
     .orderBy(asc(members.createdAt));
-  const people = new Map(groupPeople.map((p) => [p.id, { id: p.id, name: p.name, avatar: p.avatar }]));
+  const people = new Map(groupPeople.map((p) => [p.id, { id: p.id, name: p.name, avatar: p.avatar, photoId: p.photoId }]));
   const participants = participantIds.map((id) => people.get(id)).filter(Boolean) as {
     id: string;
     name: string;
     avatar: string;
+    photoId: string | null;
   }[];
 
   // Mein Los (ich als Schenker)
@@ -218,7 +222,13 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       id: g.a.id,
       revealedAt: g.a.revealedAt,
       giftStatus: g.a.giftStatus,
-      receiver: { id: g.receiver.id, name: g.receiver.name, avatar: g.receiver.avatar, profile: g.receiver.profile },
+      receiver: {
+        id: g.receiver.id,
+        name: g.receiver.name,
+        avatar: g.receiver.avatar,
+        photoId: g.receiver.photoId,
+        profile: g.receiver.profile,
+      },
       wishes: receiverWishes.filter((w) => w.memberId === g.receiver.id),
       messages: threadMsgs.filter((m) => m.assignmentId === g.a.id),
     })),
@@ -230,7 +240,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
     resolved: resolvedData,
     thanks,
     showThanks,
-    wards: wards.map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, url: `/m/${memberToken(w)}` })),
+    wards: wards.map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, photoId: w.photoId, url: `/m/${memberToken(w)}` })),
     isParticipant: participantIds.includes(member.id),
     bring,
   };
@@ -247,9 +257,20 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         <p className="text-sm font-bold uppercase tracking-wider text-accent">
           {group.name} · {round.title || `Wichteln ${round.year}`}
         </p>
+        {member.photoId && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={avatarSrc(member.photoId)} alt="" className="mx-auto mt-2 -mb-2 h-36 w-36 animate-wobble object-contain" />
+        )}
         <h1 className="mt-1 font-display text-4xl font-bold sm:text-5xl">
-          Hallo {member.name}! <span className="inline-block animate-wobble">{member.avatar}</span>
+          Hallo {member.name}! {!member.photoId && <span className="inline-block animate-wobble">{member.avatar}</span>}
         </h1>
+        <div className="mt-2">
+          <PhotoBooth
+            save={saveAvatarPhotoAction.bind(null, token)}
+            remove={removeAvatarPhotoAction.bind(null, token)}
+            hasPhoto={!!member.photoId}
+          />
+        </div>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {budget && <span className="chip">💶 {budget}</span>}
           {variant && (
@@ -326,7 +347,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         <div className="flex flex-wrap gap-2">
           {participants.map((p) => (
             <span key={p.id} className="chip !bg-white !text-base">
-              {p.avatar} {p.name}
+              <Avatar emoji={p.avatar} photoId={p.photoId} size={1.8} /> {p.name}
             </span>
           ))}
         </div>

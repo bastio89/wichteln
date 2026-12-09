@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import {
   adminInvites,
   assignments,
+  avatarPhotos,
   bringItems,
   exclusions,
   groupAdmins,
@@ -446,5 +447,18 @@ export async function addBringItemAdminAction(groupId: string, _p: FormState, fd
 export async function deleteBringItemAdminAction(groupId: string, itemId: string) {
   const { round } = await ownerCtx(groupId);
   await db.delete(bringItems).where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id)));
+  done(groupId);
+}
+
+// ------------------------------------------------------------------ Profilbilder
+/** Organisatoren können unpassende Profilbilder entfernen – dann gilt wieder das Emoji. */
+export async function removeMemberPhotoAction(groupId: string, memberId: string) {
+  await ownerCtx(groupId);
+  const [m] = await db
+    .update(members)
+    .set({ photoId: null })
+    .where(and(eq(members.id, memberId), eq(members.groupId, groupId)))
+    .returning({ id: members.id });
+  if (m) await db.delete(avatarPhotos).where(eq(avatarPhotos.memberId, m.id));
   done(groupId);
 }

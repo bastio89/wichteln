@@ -2,17 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { decrypt, encrypt, hashToken, randomToken } from "./crypto";
 import { db } from "./db";
-import {
-  assignments,
-  groups,
-  guesses,
-  liveSessions,
-  members,
-  rounds,
-  type Group,
-  type LiveKind,
-  type Round,
-} from "./db/schema";
+import { assignments, groups, guesses, liveSessions, members, rounds, type Group, type LiveKind, type Round } from "./db/schema";
 import { broadcastUpdate } from "./realtime";
 import { roundParticipantIds } from "./wichtel";
 
@@ -74,9 +64,7 @@ export async function activeLive(roundId: string, kind?: LiveKind): Promise<Live
   const rows = await db
     .select()
     .from(liveSessions)
-    .where(
-      and(eq(liveSessions.roundId, roundId), isNull(liveSessions.endedAt), kind ? eq(liveSessions.kind, kind) : undefined),
-    )
+    .where(and(eq(liveSessions.roundId, roundId), isNull(liveSessions.endedAt), kind ? eq(liveSessions.kind, kind) : undefined))
     .orderBy(desc(liveSessions.createdAt))
     .limit(1);
   return rows[0] ?? null;
@@ -115,12 +103,7 @@ export async function updateLive<T>(
   fn: (state: T, session: LiveSession, tx: Tx) => T | Promise<T>,
 ): Promise<T> {
   const result = await db.transaction(async (tx) => {
-    const [session] = await tx
-      .select()
-      .from(liveSessions)
-      .where(eq(liveSessions.id, sessionId))
-      .for("update")
-      .limit(1);
+    const [session] = await tx.select().from(liveSessions).where(eq(liveSessions.id, sessionId)).for("update").limit(1);
     if (!session) throw new Error("Show nicht gefunden");
     const next = await fn(session.state as T, session, tx);
     await tx
@@ -138,7 +121,7 @@ export async function endLive(session: LiveSession) {
   await broadcastUpdate(session.channel);
 }
 
-type PublicMember = { id: string; name: string; avatar: string };
+type PublicMember = { id: string; name: string; avatar: string; photoId: string | null };
 
 export type PublicLiveState =
   | {
@@ -174,7 +157,7 @@ export async function publicLiveState(session: LiveSession, round: Round, group:
   const ids = await roundParticipantIds(round.id);
   const people = ids.length
     ? await db
-        .select({ id: members.id, name: members.name, avatar: members.avatar })
+        .select({ id: members.id, name: members.name, avatar: members.avatar, photoId: members.photoId })
         .from(members)
         .where(inArray(members.id, ids))
     : [];
@@ -228,7 +211,10 @@ export async function publicLiveState(session: LiveSession, round: Round, group:
 /** Punkte im Rate-Spiel: richtige Tipps je Person, und wer nie enttarnt wurde. */
 export async function guessScores(roundId: string) {
   const [pairs, g] = await Promise.all([
-    db.select({ giver: assignments.giverId, receiver: assignments.receiverId }).from(assignments).where(eq(assignments.roundId, roundId)),
+    db
+      .select({ giver: assignments.giverId, receiver: assignments.receiverId })
+      .from(assignments)
+      .where(eq(assignments.roundId, roundId)),
     db.select({ guesser: guesses.guesserId, guessed: guesses.guessedId }).from(guesses).where(eq(guesses.roundId, roundId)),
   ]);
   const truth = new Set(pairs.map((p) => `${p.giver}>${p.receiver}`));
@@ -243,6 +229,8 @@ export async function guessScores(roundId: string) {
   const people = new Set(pairs.flatMap((p) => [p.giver, p.receiver]));
   const leaderboard = [...people].map((id) => ({ id, points: points.get(id) ?? 0 })).sort((a, b) => b.points - a.points);
   const givers = new Set(pairs.map((p) => p.giver));
-  const undercover = [...givers].filter((gv) => pairs.filter((p) => p.giver === gv).every((p) => !caught.has(`${p.giver}>${p.receiver}`)));
+  const undercover = [...givers].filter((gv) =>
+    pairs.filter((p) => p.giver === gv).every((p) => !caught.has(`${p.giver}>${p.receiver}`)),
+  );
   return { leaderboard, undercover };
 }

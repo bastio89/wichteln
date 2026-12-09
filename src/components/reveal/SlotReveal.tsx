@@ -1,4 +1,5 @@
 "use client";
+import { Avatar } from "@/components/ui/Avatar";
 import { motion, useAnimationControls } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { celebrate } from "../fx/confetti";
@@ -32,7 +33,7 @@ function Reel({ pool, target, delay, onStop }: { pool: Receiver[]; target: Recei
       <motion.div animate={controls}>
         {strip.map((r, i) => (
           <div key={i} className="flex h-[88px] items-center justify-center gap-2 font-display text-2xl font-bold text-ink">
-            <span className="text-4xl">{r.avatar}</span>
+            <Avatar emoji={r.avatar} photoId={r.photoId} className="text-4xl" />
             {r.name}
           </div>
         ))}
@@ -86,7 +87,11 @@ export function SlotReveal({
       <div className="rounded-[2rem] bg-gradient-to-b from-primary to-primary-dark p-4 shadow-2xl">
         <div className="mb-3 flex justify-center gap-2">
           {[0, 1, 2, 3, 4].map((i) => (
-            <span key={i} className={`h-3 w-3 rounded-full ${pulled && !done ? "animate-twinkle" : ""} bg-accent`} style={{ animationDelay: `${i * 0.15}s` }} />
+            <span
+              key={i}
+              className={`h-3 w-3 rounded-full ${pulled && !done ? "animate-twinkle" : ""} bg-accent`}
+              style={{ animationDelay: `${i * 0.15}s` }}
+            />
           ))}
         </div>
         <div className="space-y-2 rounded-2xl bg-ink/30 p-2">

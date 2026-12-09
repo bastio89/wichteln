@@ -10,6 +10,7 @@ import { activeLive, screenToken } from "@/lib/live";
 import { organizerAccess, orgaTeam } from "@/lib/orga";
 import { checkDraw, currentRound, groupMembers, memberToken, modulesOf, roundParticipantIds, rulesOf } from "@/lib/wichtel";
 import { ThemeSetter } from "@/components/ThemeSetter";
+import { Avatar } from "@/components/ui/Avatar";
 import { DrawTab, HistoryTab, MembersTab, OverviewTab, ResolveTab, RulesTab, SettingsTab, type AdminCtx } from "./tabs";
 
 export const metadata: Metadata = { title: "Organisieren" };
@@ -110,7 +111,7 @@ export default async function GroupAdminPage({
         </div>
         {ctx.myMember && (
           <Link href={ctx.memberLinks.get(ctx.myMember.id)!.replace(origin, "")} className="btn btn-accent btn-sm">
-            {ctx.myMember.avatar} Meine Wichtel-Seite
+            <Avatar emoji={ctx.myMember.avatar} photoId={ctx.myMember.photoId} /> Meine Wichtel-Seite
           </Link>
         )}
       </div>

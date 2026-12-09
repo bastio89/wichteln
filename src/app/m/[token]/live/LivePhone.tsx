@@ -43,7 +43,9 @@ export function LivePhone({ token, myName }: { token: string; myName: string }) 
         <div className="card text-center">
           <div className="text-6xl">📺</div>
           <h1 className="mt-2 font-display text-2xl font-bold">Gerade läuft keine Live-Show</h1>
-          <p className="mt-1 text-ink-soft">Sobald der Organisator die Show startet, geht es hier los. Lass die Seite einfach offen.</p>
+          <p className="mt-1 text-ink-soft">
+            Sobald der Organisator die Show startet, geht es hier los. Lass die Seite einfach offen.
+          </p>
         </div>
       )}
       {state && !("none" in state) && state.ended && (
@@ -114,7 +116,7 @@ function DrawPhone({
     return r.data.receivers as Receiver[];
   };
 
-  const pool = s.members.filter((m) => m.id !== s.me).map((m) => ({ name: m.name, avatar: m.avatar }));
+  const pool = s.members.filter((m) => m.id !== s.me).map((m) => ({ name: m.name, avatar: m.avatar, photoId: m.photoId }));
 
   if (!iAmIn) {
     return (
@@ -173,7 +175,9 @@ function DrawPhone({
               </>
             ) : (
               <p className="font-bold text-ink-soft">
-                {myPos > 0 ? `Noch ${myPos} ${myPos === 1 ? "Los" : "Lose"}, dann bist du dran.` : "Du wurdest übersprungen – dein Los öffnest du später über deinen Link."}
+                {myPos > 0
+                  ? `Noch ${myPos} ${myPos === 1 ? "Los" : "Lose"}, dann bist du dran.`
+                  : "Du wurdest übersprungen – dein Los öffnest du später über deinen Link."}
               </p>
             )}
             {current && (
@@ -196,7 +200,9 @@ function DrawPhone({
       </div>
       <div className="card">
         <p className="mb-3 text-center text-sm font-bold text-ink-soft">
-          {s.state.phase === "lobby" ? `${s.state.present.length} von ${s.members.length} sind da` : `${s.drawn.length} von ${s.members.length} haben gezogen`}
+          {s.state.phase === "lobby"
+            ? `${s.state.present.length} von ${s.members.length} sind da`
+            : `${s.drawn.length} von ${s.members.length} haben gezogen`}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
           {s.members.map((m) => (
@@ -270,7 +276,11 @@ function ResolvePhone({ s }: { s: ResolveState }) {
               </div>
               {aboutMe && (
                 <p className="mt-3 font-display text-xl font-bold text-primary">
-                  {s.currentGuesses.length === 0 ? "Das war dein Wichtel! 🎁" : correct ? "Du hast richtig getippt! 🕵️" : "Da lagst du daneben! 🙈"}
+                  {s.currentGuesses.length === 0
+                    ? "Das war dein Wichtel! 🎁"
+                    : correct
+                      ? "Du hast richtig getippt! 🕵️"
+                      : "Da lagst du daneben! 🙈"}
                 </p>
               )}
               {iAmGiver && (

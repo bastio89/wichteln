@@ -76,8 +76,18 @@ export const members = w.table("members", {
   claimedAt: ts("claimed_at"),
   lastSeenAt: ts("last_seen_at"),
   profile: jsonb("profile").$type<MemberProfile>().notNull().default({}),
+  /** Eigenes Profilbild (mit Rahmen); sonst wird das Emoji gezeigt. */
+  photoId: uuid("photo_id"),
   createdAt: ts("created_at").notNull().defaultNow(),
   removedAt: ts("removed_at"),
+});
+
+export const avatarPhotos = w.table("avatar_photos", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  memberId: uuid("member_id").notNull(),
+  mime: text("mime").notNull(),
+  data: bytea("data").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
 });
 
 export const exclusions = w.table(

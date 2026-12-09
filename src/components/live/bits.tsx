@@ -2,8 +2,9 @@
 import clsx from "clsx";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Avatar } from "@/components/ui/Avatar";
 
-export type Person = { id: string; name: string; avatar: string };
+export type Person = { id: string; name: string; avatar: string; photoId?: string | null };
 
 export function byId(people: Person[]) {
   return new Map(people.map((p) => [p.id, p]));
@@ -33,7 +34,7 @@ export function PersonChip({
       transition={{ type: "spring", stiffness: 260, damping: 18 }}
       className={clsx("relative flex flex-col items-center gap-1 text-center", highlight && "animate-wobble")}
     >
-      <span className={emoji}>{p.avatar}</span>
+      <Avatar emoji={p.avatar} photoId={p.photoId} className={emoji} size={p.photoId ? 1.6 : 1.45} />
       <span className={clsx("font-display font-bold leading-tight", name)}>{p.name}</span>
       {done && <span className="absolute -top-1 -right-1 rounded-full bg-secondary px-1.5 text-xs font-bold text-white">✓</span>}
     </motion.div>
@@ -75,12 +76,10 @@ export function Leaderboard({
               >
                 <span className="flex items-center gap-3 text-xl">
                   <span className="text-3xl">{medals[leaderboard.filter((r) => r.points > row.points).length] ?? "🏅"}</span>
-                  <span>{people.get(row.id)?.avatar}</span>
+                  <Avatar emoji={people.get(row.id)?.avatar ?? ""} photoId={people.get(row.id)?.photoId} />
                   <span className="font-display font-bold">{people.get(row.id)?.name}</span>
                 </span>
-                <span className="font-display text-2xl font-bold">
-                  {row.points} Treffer
-                </span>
+                <span className="font-display text-2xl font-bold">{row.points} Treffer</span>
               </motion.li>
             ))}
           </ol>
@@ -125,8 +124,16 @@ export function FullscreenButton() {
     document.addEventListener("fullscreenchange", cb);
     return () => document.removeEventListener("fullscreenchange", cb);
   };
-  const supported = useSyncExternalStore(subscribe, () => Boolean(document.fullscreenEnabled), () => false);
-  const full = useSyncExternalStore(subscribe, () => Boolean(document.fullscreenElement), () => false);
+  const supported = useSyncExternalStore(
+    subscribe,
+    () => Boolean(document.fullscreenEnabled),
+    () => false,
+  );
+  const full = useSyncExternalStore(
+    subscribe,
+    () => Boolean(document.fullscreenElement),
+    () => false,
+  );
   if (!supported) return null;
   return (
     <button

@@ -6,6 +6,7 @@ import { clientIp, getAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   assignments,
+  avatarPhotos,
   bringItems,
   guesses,
   liveSessions,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/db/schema";
 import { REACTIONS, bringCategory } from "@/lib/constants";
 import { activeLive } from "@/lib/live";
+import { sniffImage } from "@/lib/image-sniff";
 import { linkPreview } from "@/lib/preview";
 import { pushToMembers } from "@/lib/push";
 import { rateLimit } from "@/lib/ratelimit";
@@ -55,7 +57,7 @@ const text = (fd: FormData, k: string, max: number) => {
 };
 
 // ------------------------------------------------------------------ Los öffnen
-export type RevealResult = { receivers: { name: string; avatar: string }[] } | { error: string };
+export type RevealResult = { receivers: { name: string; avatar: string; photoId: string | null }[] } | { error: string };
 
 export async function revealAction(token: string): Promise<RevealResult> {
   const { member, round } = await ctx(token);
@@ -65,7 +67,13 @@ export async function revealAction(token: string): Promise<RevealResult> {
     if (live) return { error: "Die Lose werden gerade live gezogen – mach bei der Show mit!" };
   }
   const rows = await db
-    .select({ id: assignments.id, revealedAt: assignments.revealedAt, name: members.name, avatar: members.avatar })
+    .select({
+      id: assignments.id,
+      revealedAt: assignments.revealedAt,
+      name: members.name,
+      avatar: members.avatar,
+      photoId: members.photoId,
+    })
     .from(assignments)
     .innerJoin(members, eq(members.id, assignments.receiverId))
     .where(and(eq(assignments.roundId, round.id), eq(assignments.giverId, member.id)));
@@ -74,7 +82,7 @@ export async function revealAction(token: string): Promise<RevealResult> {
     .update(assignments)
     .set({ revealedAt: new Date() })
     .where(and(eq(assignments.roundId, round.id), eq(assignments.giverId, member.id), isNull(assignments.revealedAt)));
-  return { receivers: rows.map((r) => ({ name: r.name, avatar: r.avatar })) };
+  return { receivers: rows.map((r) => ({ name: r.name, avatar: r.avatar, photoId: r.photoId })) };
 }
 
 // ------------------------------------------------------------------ Wunschliste & Profil
@@ -436,4 +444,40 @@ export async function deleteBringAction(token: string, itemId: string) {
     .delete(bringItems)
     .where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id), eq(bringItems.createdBy, member.id)));
   refresh(token);
+}
+
+// ------------------------------------------------------------------ Profilbild
+export type AvatarResult = { ok: true } | { error: string };
+
+/** Speichert das (im Browser gerahmte) Profilbild. Erwartet ein PNG/WebP/JPEG bis 800 KB. */
+export async function saveAvatarPhotoAction(token: string, fd: FormData): Promise<AvatarResult> {
+  const { member, group, round } = await ctx(token);
+  if (!(await rateLimit(`avatar:${member.id}`, 20, 3600)))
+    return { error: "Genug Fotos für den Moment 📸 Probier es später nochmal." };
+  const file = fd.get("photo");
+  if (!(file instanceof File) || file.size === 0) return { error: "Kein Bild erhalten." };
+  if (file.size > 800_000) return { error: "Das Bild ist zu groß." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const mime = sniffImage(bytes);
+  if (!mime) return { error: "Das ist kein unterstütztes Bild." };
+  const [photo] = await db
+    .insert(avatarPhotos)
+    .values({ memberId: member.id, mime, data: Buffer.from(bytes) })
+    .returning({ id: avatarPhotos.id });
+  await db.update(members).set({ photoId: photo.id }).where(eq(members.id, member.id));
+  if (member.photoId) {
+    await db.delete(avatarPhotos).where(and(eq(avatarPhotos.id, member.photoId), eq(avatarPhotos.memberId, member.id)));
+  } else {
+    await logEvent(group.id, round.id, "foto", `📸 ${member.name} hat jetzt ein Wichtel-Bild.`);
+  }
+  revalidatePath(`/m/${token}`);
+  return { ok: true };
+}
+
+export async function removeAvatarPhotoAction(token: string): Promise<AvatarResult> {
+  const { member } = await ctx(token);
+  await db.update(members).set({ photoId: null }).where(eq(members.id, member.id));
+  await db.delete(avatarPhotos).where(eq(avatarPhotos.memberId, member.id));
+  revalidatePath(`/m/${token}`);
+  return { ok: true };
 }

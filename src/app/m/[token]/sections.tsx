@@ -4,6 +4,7 @@ import { BRING_CATEGORIES, REACTIONS, budgetText } from "@/lib/constants";
 import { formatDateTime, formatShort, nowMs } from "@/lib/time";
 import { ActionForm, Field, SubmitButton } from "@/components/ui/forms";
 import { AvatarPicker } from "@/components/ui/AvatarPicker";
+import { Avatar } from "@/components/ui/Avatar";
 import { ConfirmSubmit } from "@/components/ui/ConfirmSubmit";
 import { Countdown } from "@/components/ui/Countdown";
 import {
@@ -26,7 +27,7 @@ import {
 } from "./actions";
 import { MarkPostRead, PhotoInput, PreviewImage, ReplayReveal, RevealStage } from "./client";
 
-type Person = { id: string; name: string; avatar: string };
+type Person = { id: string; name: string; avatar: string; photoId?: string | null };
 type Msg = { id: string; kind: string; body: string; parentId: string | null; createdAt: Date; readAt: Date | null };
 
 export type MemberCtx = {
@@ -67,7 +68,7 @@ export type MemberCtx = {
     reactions: { memberId: string; emoji: string }[];
   }[];
   showThanks: boolean;
-  wards: { id: string; name: string; avatar: string; url: string }[];
+  wards: { id: string; name: string; avatar: string; photoId: string | null; url: string }[];
   isParticipant: boolean;
   bring: BringItem[];
 };
@@ -138,7 +139,9 @@ function Card({
 // ================================================================== Mein Los
 export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDrawActive: boolean }) {
   const { round, token, modules } = ctx;
-  const pool = ctx.participants.filter((p) => p.id !== ctx.member.id).map((p) => ({ name: p.name, avatar: p.avatar }));
+  const pool = ctx.participants
+    .filter((p) => p.id !== ctx.member.id)
+    .map((p) => ({ name: p.name, avatar: p.avatar, photoId: p.photoId }));
 
   if (round.status === "planung") {
     return (
@@ -206,7 +209,7 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
         <section key={g.id} className="card space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="text-6xl">{g.receiver.avatar}</span>
+              <Avatar emoji={g.receiver.avatar} photoId={g.receiver.photoId} className="text-6xl" size={1.6} />
               <div>
                 <p className="text-sm font-bold uppercase tracking-wider text-ink-soft">
                   Du beschenkst{ctx.giving.length > 1 ? ` (${idx + 1}/${ctx.giving.length})` : ""}
@@ -218,7 +221,11 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
             {idx === 0 && (
               <ReplayReveal
                 style={round.revealStyle}
-                receivers={ctx.giving.map((x) => ({ name: x.receiver.name, avatar: x.receiver.avatar }))}
+                receivers={ctx.giving.map((x) => ({
+                  name: x.receiver.name,
+                  avatar: x.receiver.avatar,
+                  photoId: x.receiver.photoId,
+                }))}
                 pool={pool}
               />
             )}
@@ -471,7 +478,7 @@ export function GuessSection({ ctx }: { ctx: MemberCtx }) {
 // ================================================================== Auflösung
 export function ResolvedSection({ ctx }: { ctx: MemberCtx }) {
   const r = ctx.resolved!;
-  const p = (id: string) => ctx.people.get(id) ?? { name: "?", avatar: "❓" };
+  const p = (id: string): Omit<Person, "id"> => ctx.people.get(id) ?? { name: "?", avatar: "❓" };
   const myGivers = r.pairs.filter((x) => x.receiverId === ctx.member.id).map((x) => x.giverId);
   const correct = ctx.myGuesses.filter((g) => myGivers.includes(g)).length;
   return (
@@ -492,7 +499,8 @@ export function ResolvedSection({ ctx }: { ctx: MemberCtx }) {
       <ul className="grid gap-2 sm:grid-cols-2">
         {r.pairs.map((x) => (
           <li key={`${x.giverId}>${x.receiverId}`} className="rounded-xl bg-white px-3 py-2">
-            {p(x.giverId).avatar} {p(x.giverId).name} <span className="text-ink-soft">→</span> {p(x.receiverId).avatar}{" "}
+            <Avatar emoji={p(x.giverId).avatar} photoId={p(x.giverId).photoId} /> {p(x.giverId).name}{" "}
+            <span className="text-ink-soft">→</span> <Avatar emoji={p(x.receiverId).avatar} photoId={p(x.receiverId).photoId} />{" "}
             {p(x.receiverId).name}
           </li>
         ))}
@@ -506,7 +514,7 @@ export function ResolvedSection({ ctx }: { ctx: MemberCtx }) {
               .map((l) => (
                 <li key={l.id} className="flex justify-between rounded-xl bg-white px-3 py-1.5">
                   <span>
-                    {p(l.id).avatar} {p(l.id).name}
+                    <Avatar emoji={p(l.id).avatar} photoId={p(l.id).photoId} /> {p(l.id).name}
                   </span>
                   <b>{l.points}</b>
                 </li>
@@ -685,7 +693,8 @@ export function ThanksSection({ ctx }: { ctx: MemberCtx }) {
               {t.body && <p className="whitespace-pre-wrap">{t.body}</p>}
               <div className="mt-2 flex items-center justify-between text-sm text-ink-soft">
                 <span>
-                  {author?.avatar} {author?.name} · {formatShort(t.createdAt)}
+                  {author && <Avatar emoji={author.avatar} photoId={author.photoId} />} {author?.name} ·{" "}
+                  {formatShort(t.createdAt)}
                 </span>
                 {t.memberId === ctx.member.id && (
                   <form action={deleteThanksAction.bind(null, token, t.id)}>
@@ -727,7 +736,7 @@ export function WardsSection({ ctx }: { ctx: MemberCtx }) {
         <div className="flex flex-wrap gap-2">
           {ctx.wards.map((w) => (
             <Link key={w.id} href={w.url} className="btn btn-ghost">
-              {w.avatar} {w.name} öffnen →
+              <Avatar emoji={w.avatar} photoId={w.photoId} /> {w.name} öffnen →
             </Link>
           ))}
         </div>
@@ -785,7 +794,7 @@ export function BringSection({ ctx }: { ctx: MemberCtx }) {
                         <span className="min-w-[9rem] flex-1 font-semibold break-words">{i.title}</span>
                         {who ? (
                           <span className="chip">
-                            {who.avatar} {iBring ? "du" : who.name}
+                            <Avatar emoji={who.avatar} photoId={who.photoId} /> {iBring ? "du" : who.name}
                           </span>
                         ) : (
                           <span className="chip">🙋 gesucht</span>

@@ -43,7 +43,12 @@ async function stateFor(v: Viewer) {
       .select({ revealedAt: assignments.revealedAt })
       .from(assignments)
       .where(and(eq(assignments.roundId, v.round.id), eq(assignments.giverId, v.memberId)));
-    return { ...pub, me: v.memberId, iDrew: mine.length > 0 && mine.every((x) => x.revealedAt), revealStyle: freshRound.revealStyle };
+    return {
+      ...pub,
+      me: v.memberId,
+      iDrew: mine.length > 0 && mine.every((x) => x.revealedAt),
+      revealStyle: freshRound.revealStyle,
+    };
   }
   return { ...pub, screen: true, groupId: v.group.id };
 }
@@ -85,7 +90,7 @@ export async function POST(req: Request) {
     }
 
     if (v.kind === "member" && body.action === "draw") {
-      let receivers: { name: string; avatar: string }[] = [];
+      let receivers: { name: string; avatar: string; photoId: string | null }[] = [];
       let error: string | null = null;
       await updateLive<DrawShowState>(session.id, async (s, _session, tx) => {
         if (s.phase !== "ziehen" || s.order[s.index] !== v.memberId) {
@@ -93,7 +98,7 @@ export async function POST(req: Request) {
           return s;
         }
         const rows = await tx
-          .select({ name: members.name, avatar: members.avatar })
+          .select({ name: members.name, avatar: members.avatar, photoId: members.photoId })
           .from(assignments)
           .innerJoin(members, eq(members.id, assignments.receiverId))
           .where(and(eq(assignments.roundId, round.id), eq(assignments.giverId, v.memberId)));
@@ -116,7 +121,10 @@ export async function POST(req: Request) {
           .from(assignments)
           .where(and(eq(assignments.roundId, round.id), isNotNull(assignments.revealedAt)));
         const drawnSet = new Set(drawn.map((d) => d.id));
-        const givers = await db.selectDistinct({ id: assignments.giverId }).from(assignments).where(eq(assignments.roundId, round.id));
+        const givers = await db
+          .selectDistinct({ id: assignments.giverId })
+          .from(assignments)
+          .where(eq(assignments.roundId, round.id));
         await updateLive<DrawShowState>(session.id, (s) => {
           const open = givers.map((g) => g.id).filter((id) => !drawnSet.has(id));
           const present = shuffle(open.filter((id) => s.present.includes(id)));
@@ -133,7 +141,12 @@ export async function POST(req: Request) {
       } else if (body.action === "end") {
         await updateLive<DrawShowState>(session.id, (s) => ({ ...s, phase: "fertig" }));
         await endLive(session);
-        await logEvent(v.group.id, round.id, "live", "🎬 Die Live-Ziehung ist beendet. Wer noch nicht gezogen hat, öffnet sein Los über seinen Link.");
+        await logEvent(
+          v.group.id,
+          round.id,
+          "live",
+          "🎬 Die Live-Ziehung ist beendet. Wer noch nicht gezogen hat, öffnet sein Los über seinen Link.",
+        );
       }
       return NextResponse.json({ ok: true });
     }
@@ -145,7 +158,12 @@ export async function POST(req: Request) {
       const [r] = await db.select({ status: rounds.status }).from(rounds).where(eq(rounds.id, round.id));
       if (r?.status === "gezogen") {
         await db.update(rounds).set({ status: "aufgeloest", resolvedAt: new Date() }).where(eq(rounds.id, round.id));
-        await logEvent(v.group.id, round.id, "resolve", "🎉 Die große Auflösung ist vorbei – alle sehen jetzt, wer wen beschenkt hat.");
+        await logEvent(
+          v.group.id,
+          round.id,
+          "resolve",
+          "🎉 Die große Auflösung ist vorbei – alle sehen jetzt, wer wen beschenkt hat.",
+        );
       }
     };
     if (body.action === "start") {

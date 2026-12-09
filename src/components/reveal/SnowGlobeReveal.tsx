@@ -1,4 +1,5 @@
 "use client";
+import { Avatar } from "@/components/ui/Avatar";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { celebrate } from "../fx/confetti";
@@ -133,14 +134,22 @@ export function SnowGlobeReveal({ load, onDone }: { load: () => Promise<Receiver
         <div
           className="absolute top-0 left-[10px] h-[240px] w-[240px] overflow-hidden rounded-full"
           style={{
-            background: "radial-gradient(circle at 35% 30%, rgba(255,255,255,.45), rgba(130,180,255,.35) 40%, rgba(20,40,90,.85) 100%)",
+            background:
+              "radial-gradient(circle at 35% 30%, rgba(255,255,255,.45), rgba(130,180,255,.35) 40%, rgba(20,40,90,.85) 100%)",
             boxShadow: "inset -10px -20px 40px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.4)",
           }}
         >
           <div className="absolute inset-0 grid place-items-center">
             {receivers ? (
-              <motion.div initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.6, duration: 0.8 }} className="text-center text-white">
-                <div className="text-5xl">{receivers[0].avatar}</div>
+              <motion.div
+                initial={{ opacity: 0, scale: 0.6 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.6, duration: 0.8 }}
+                className="text-center text-white"
+              >
+                <div className="text-5xl">
+                  <Avatar emoji={receivers[0].avatar} photoId={receivers[0].photoId} />
+                </div>
                 <div className="font-display text-2xl font-bold drop-shadow">{receivers.map((r) => r.name).join(" & ")}</div>
               </motion.div>
             ) : (
@@ -155,7 +164,9 @@ export function SnowGlobeReveal({ load, onDone }: { load: () => Promise<Receiver
       </motion.button>
       {!settled ? (
         <p className="mt-4 text-center font-display text-xl font-bold">
-          {receivers ? "Der Schnee legt sich …" : `Schüttel dein Handy oder tippe die Kugel an! (${Math.min(shakes, NEEDED)}/${NEEDED})`}
+          {receivers
+            ? "Der Schnee legt sich …"
+            : `Schüttel dein Handy oder tippe die Kugel an! (${Math.min(shakes, NEEDED)}/${NEEDED})`}
         </p>
       ) : (
         receivers && (

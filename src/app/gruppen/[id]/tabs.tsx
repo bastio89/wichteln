@@ -26,6 +26,7 @@ import { ActionForm, Field, SubmitButton, ToggleRow } from "@/components/ui/form
 import { ConfirmSubmit } from "@/components/ui/ConfirmSubmit";
 import { CopyButton, ShareButtons } from "@/components/ui/Share";
 import { AvatarPicker } from "@/components/ui/AvatarPicker";
+import { Avatar } from "@/components/ui/Avatar";
 import type { OrgaRole } from "@/lib/orga";
 import { whatsappUrl } from "@/lib/whatsapp";
 import { qrDataUrl } from "@/lib/qr";
@@ -41,6 +42,7 @@ import {
   drawAction,
   leaveOrgaAction,
   removeAdminAction,
+  removeMemberPhotoAction,
   revokeAdminInvitesAction,
   importHistoryAction,
   newRoundAction,
@@ -359,7 +361,7 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
             return (
               <li key={m.id} className={`rounded-2xl bg-white p-3 shadow-sm ${inRound ? "" : "opacity-60"}`}>
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-3xl">{m.avatar}</span>
+                  <Avatar emoji={m.avatar} photoId={m.photoId} className="text-3xl" size={1.7} />
                   <div className="min-w-0 flex-1">
                     <div className="font-display text-lg font-bold">
                       {m.name} {m.id === ctx.myMember?.id && <span className="chip ml-1">Du</span>}
@@ -414,6 +416,11 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
                       </Field>
                     </div>
                     <AvatarPicker name="avatar" defaultValue={m.avatar} />
+                    {m.photoId && (
+                      <p className="text-xs text-ink-soft">
+                        {m.name} hat ein eigenes Bild – das Emoji wird nur gezeigt, wenn das Bild entfernt wird.
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       <SubmitButton className="btn-secondary btn-sm">Speichern</SubmitButton>
                     </div>
@@ -426,6 +433,13 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
                         🔗 Neuen Link ausstellen
                       </ConfirmSubmit>
                     </form>
+                    {m.photoId && (
+                      <form action={removeMemberPhotoAction.bind(null, group.id, m.id)}>
+                        <ConfirmSubmit message={`Das Bild von ${m.name} entfernen? Dann wird wieder das Emoji gezeigt.`}>
+                          🖼️ Bild entfernen
+                        </ConfirmSubmit>
+                      </form>
+                    )}
                     {(planning || !ctx.assignments.some((a) => a.giverId === m.id)) && (
                       <form action={removeMemberAction.bind(null, group.id, m.id)}>
                         <ConfirmSubmit message={`${m.name} wirklich aus der Gruppe entfernen?`}>🗑️ Entfernen</ConfirmSubmit>
@@ -647,7 +661,7 @@ function HistoryImport({ ctx }: { ctx: AdminCtx }) {
             {ctx.members.map((m) => (
               <div key={m.id} className="grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
                 <span className="font-semibold">
-                  {m.avatar} {m.name}
+                  <Avatar emoji={m.avatar} photoId={m.photoId} /> {m.name}
                 </span>
                 <span className="text-sm text-ink-soft">hat beschenkt</span>
                 <select name={`pair:${m.id}`} className="input" defaultValue="">
@@ -913,7 +927,7 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
         <div className="flex flex-wrap gap-2">
           {participants.map((m) => (
             <span key={m.id} className="chip !bg-white !text-base">
-              {m.avatar} {m.name}
+              <Avatar emoji={m.avatar} photoId={m.photoId} size={1.8} /> {m.name}
             </span>
           ))}
         </div>
@@ -977,7 +991,7 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
             return (
               <li key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2">
                 <span>
-                  {m.avatar} {m.name}
+                  <Avatar emoji={m.avatar} photoId={m.photoId} /> {m.name}
                 </span>
                 <span className="flex items-center gap-1.5">
                   {nudge && (
@@ -1062,7 +1076,7 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
                   className="flex items-center justify-between gap-2"
                 >
                   <span>
-                    {m.avatar} {m.name}
+                    <Avatar emoji={m.avatar} photoId={m.photoId} /> {m.name}
                   </span>
                   <ConfirmSubmit message={`Wirklich den Umschlag von ${m.name} öffnen? Die ganze Gruppe sieht das im Verlauf.`}>
                     🔓 Öffnen

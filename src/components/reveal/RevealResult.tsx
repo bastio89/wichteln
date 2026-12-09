@@ -1,7 +1,8 @@
 "use client";
 import { motion } from "motion/react";
+import { Avatar } from "@/components/ui/Avatar";
 
-export type Receiver = { name: string; avatar: string };
+export type Receiver = { name: string; avatar: string; photoId?: string | null };
 
 export function RevealResult({ receivers, compact }: { receivers: Receiver[]; compact?: boolean }) {
   return (
@@ -11,7 +12,13 @@ export function RevealResult({ receivers, compact }: { receivers: Receiver[]; co
       transition={{ type: "spring", stiffness: 220, damping: 14 }}
       className="text-center"
     >
-      <p className={compact ? "text-sm font-bold uppercase tracking-wider text-ink-soft" : "text-lg font-bold uppercase tracking-wider text-ink-soft"}>
+      <p
+        className={
+          compact
+            ? "text-sm font-bold uppercase tracking-wider text-ink-soft"
+            : "text-lg font-bold uppercase tracking-wider text-ink-soft"
+        }
+      >
         Du beschenkst
       </p>
       <div className="mt-2 flex flex-wrap justify-center gap-6">
@@ -22,8 +29,14 @@ export function RevealResult({ receivers, compact }: { receivers: Receiver[]; co
             animate={{ rotate: 0, scale: 1 }}
             transition={{ delay: 0.15 + i * 0.25, type: "spring", stiffness: 260, damping: 12 }}
           >
-            <div className={compact ? "text-5xl" : "text-7xl"}>{r.avatar}</div>
-            <div className={compact ? "font-display text-3xl font-bold text-primary" : "font-display text-5xl font-bold text-primary"}>
+            <div className={compact ? "text-5xl" : "text-7xl"}>
+              <Avatar emoji={r.avatar} photoId={r.photoId} size={r.photoId ? 1.9 : 1.45} />
+            </div>
+            <div
+              className={
+                compact ? "font-display text-3xl font-bold text-primary" : "font-display text-5xl font-bold text-primary"
+              }
+            >
               {r.name}
             </div>
           </motion.div>

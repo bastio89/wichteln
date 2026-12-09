@@ -9,6 +9,7 @@ import { formatDateTime } from "@/lib/time";
 import { currentRound, groupMembers, memberToken, roundParticipantIds } from "@/lib/wichtel";
 import { ThemeSetter } from "@/components/ThemeSetter";
 import { PrintButton } from "@/components/ui/PrintButton";
+import { Avatar } from "@/components/ui/Avatar";
 
 export const metadata: Metadata = { title: "Wichtel-Karten" };
 
@@ -76,7 +77,7 @@ export default async function CardsPage({
             </header>
             <div className="space-y-3 px-5 py-4">
               <div className="flex items-center gap-3">
-                <span className="text-5xl leading-none">{m.avatar}</span>
+                <Avatar emoji={m.avatar} photoId={m.photoId} className="text-5xl leading-none" size={m.photoId ? 1.7 : 1} />
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-ink-soft">Persönlich für</p>
                   <p className="font-display text-2xl font-bold leading-tight">{m.name}</p>
