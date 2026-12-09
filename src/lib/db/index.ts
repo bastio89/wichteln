@@ -12,8 +12,12 @@ function create(): DB {
   const { url, ...conn } = connectionOptions();
   const opts = {
     ...conn,
-    // Supabase-Pooler im Transaktionsmodus unterstützt keine Prepared Statements
+    // Supabase-Pooler (Supavisor) im Transaktionsmodus: keine Prepared Statements und kein Pipelining –
+    // mehrere Abfragen gleichzeitig auf einer Verbindung bleiben dort sonst hängen.
     prepare: false,
+    max_pipeline: 1,
+    // Keine Typ-Abfrage beim Verbindungsaufbau (würde ebenfalls gepipelinet); eingebaute Typen wie text[] kennt postgres.js selbst.
+    fetch_types: false,
     max: process.env.NODE_ENV === "production" ? 3 : 5,
     idle_timeout: 20,
     connect_timeout: 10,
