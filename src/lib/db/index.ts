@@ -2,21 +2,23 @@ import "server-only";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
+import { connectionOptions } from "./connection";
 
 type DB = ReturnType<typeof drizzle<typeof schema>>;
 
 const globalForDb = globalThis as unknown as { __wichtelDb?: DB; __wichtelSql?: postgres.Sql };
 
 function create(): DB {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL fehlt");
-  const sql = postgres(url, {
+  const { url, ...conn } = connectionOptions();
+  const opts = {
+    ...conn,
     // Supabase-Pooler im Transaktionsmodus unterstützt keine Prepared Statements
     prepare: false,
     max: process.env.NODE_ENV === "production" ? 3 : 5,
     idle_timeout: 20,
     connect_timeout: 10,
-  });
+  };
+  const sql = url ? postgres(url, opts) : postgres(opts);
   globalForDb.__wichtelSql = sql;
   return drizzle(sql, { schema });
 }

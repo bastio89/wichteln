@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { supabasePublicKey } from "@/lib/supabase-public";
 
 type Who = { screen: string } | { m: string };
 
@@ -71,7 +72,7 @@ export function useLiveState<T extends { channel?: string }>(who: Who) {
   const channel = state?.channel;
   useEffect(() => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const anon = supabasePublicKey();
     if (!channel || !url || !anon) return;
     let cleanup: (() => void) | undefined;
     let cancelled = false;
