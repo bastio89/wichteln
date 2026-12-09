@@ -84,3 +84,12 @@ export function daysUntil(date: Date | null | undefined): number | null {
 export function nowMs(): number {
   return Date.now();
 }
+
+/** Kalendertage (deutsche Zeit) von heute bis zum Datum: morgen = 1, heute = 0, gestern = -1. */
+export function berlinDayDiff(date: Date, now: Date = new Date()): number {
+  const day = (d: Date) => {
+    const [y, m, dd] = dateToBerlinLocal(d).slice(0, 10).split("-").map(Number);
+    return Date.UTC(y, m - 1, dd);
+  };
+  return Math.round((day(date) - day(now)) / 86_400_000);
+}

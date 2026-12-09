@@ -1,6 +1,6 @@
 import "server-only";
 import { eq, inArray } from "drizzle-orm";
-import webpush from "web-push";
+import { sendNotification, setVapidDetails } from "web-push";
 import { decrypt } from "./crypto";
 import { db } from "./db";
 import { members, pushSubscriptions } from "./db/schema";
@@ -11,7 +11,7 @@ function configure(): boolean {
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT || "mailto:wichtelwerk@example.org", pub, priv);
+  setVapidDetails(process.env.VAPID_SUBJECT || "mailto:wichtelwerk@example.org", pub, priv);
   configured = true;
   return true;
 }
@@ -30,7 +30,7 @@ export async function pushToMembers(memberIds: string[], payload: PushPayload) {
     subs.map(async ({ sub, tokenEnc }) => {
       const url = `/m/${decrypt(tokenEnc)}${payload.path ?? ""}`;
       try {
-        await webpush.sendNotification(
+        await sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
           JSON.stringify({ title: payload.title, body: payload.body, url, tag: payload.tag }),
           { TTL: 60 * 60 * 24 },
