@@ -2,6 +2,8 @@
  * „Jingle Bells“ (James Lord Pierpont, 1857 – gemeinfrei) als eigenes Arrangement,
  * komplett per WebAudio synthetisiert: keine Aufnahme, keine Audiodatei, keine Lizenz nötig.
  */
+import { preferPlayback } from "@/components/fx/sound";
+
 export const BPM = 132;
 export const BEAT = 60 / BPM;
 /** Vorspiel (nur Schlittenglöckchen & Schlagzeug) in Schlägen */
@@ -123,6 +125,8 @@ function noiseBuffer(ctx: AudioContext) {
 export function startMusic(opts: { muted: boolean; record: boolean }): Music | null {
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
+  // iPhone: Musik auch bei eingeschaltetem Stummschalter – man hat ja bewusst auf „Abspielen“ getippt
+  if (!opts.muted) preferPlayback(true);
   const ctx = new AC();
   void ctx.resume();
   const master = ctx.createGain();
@@ -224,6 +228,7 @@ export function startMusic(opts: { muted: boolean; record: boolean }): Music | n
     startAt: t0,
     stream,
     setMuted(m) {
+      if (!m) preferPlayback(true);
       speaker.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, 0.05);
     },
     stop() {
