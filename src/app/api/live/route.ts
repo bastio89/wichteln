@@ -45,7 +45,7 @@ async function stateFor(v: Viewer) {
       .where(and(eq(assignments.roundId, v.round.id), eq(assignments.giverId, v.memberId)));
     return { ...pub, me: v.memberId, iDrew: mine.length > 0 && mine.every((x) => x.revealedAt), revealStyle: freshRound.revealStyle };
   }
-  return { ...pub, screen: true };
+  return { ...pub, screen: true, groupId: v.group.id };
 }
 
 export async function GET(req: Request) {

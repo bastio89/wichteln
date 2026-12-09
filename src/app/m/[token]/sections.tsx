@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Group, Member, MemberProfile, Round, RoundModules, RoundRules, Wish } from "@/lib/db/schema";
 import { REACTIONS, budgetText } from "@/lib/constants";
-import { formatDateTime, formatShort } from "@/lib/time";
+import { formatDateTime, formatShort, nowMs } from "@/lib/time";
 import { ActionForm, Field, SubmitButton } from "@/components/ui/forms";
 import { AvatarPicker } from "@/components/ui/AvatarPicker";
 import { ConfirmSubmit } from "@/components/ui/ConfirmSubmit";
@@ -101,7 +101,7 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
   }
 
   if (!ctx.revealed) {
-    if (round.revealAt && round.revealAt.getTime() > Date.now()) {
+    if (round.revealAt && round.revealAt.getTime() > nowMs()) {
       return (
         <Card id="wichtel" title="🎲 Dein Los">
           <p className="text-center text-ink-soft">Dein Los ist schon gezogen – es öffnet sich am {formatDateTime(round.revealAt)}.</p>

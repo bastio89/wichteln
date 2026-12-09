@@ -50,7 +50,7 @@ export function ScratchReveal({ load, onDone }: { load: () => Promise<Receiver[]
     ctx.beginPath();
     ctx.arc(x, y, 24, 0, Math.PI * 2);
     ctx.fill();
-    const now = Date.now();
+    const now = e.timeStamp;
     if (now - lastTick.current > 90) {
       sfx.tick();
       lastTick.current = now;

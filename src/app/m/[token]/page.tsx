@@ -17,7 +17,7 @@ import {
 import { activeLive, guessScores, hadLive } from "@/lib/live";
 import { rateLimit } from "@/lib/ratelimit";
 import { budgetText, VARIANTS } from "@/lib/constants";
-import { formatDateTime, formatShort } from "@/lib/time";
+import { formatDateTime, formatShort, nowMs } from "@/lib/time";
 import {
   currentRound,
   memberByToken,
@@ -77,7 +77,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
   if (!round) return <InvalidLink />;
 
   // „Zuletzt da“ aktualisieren (höchstens alle 10 Minuten)
-  if (!member.lastSeenAt || Date.now() - member.lastSeenAt.getTime() > 10 * 60_000) {
+  if (!member.lastSeenAt || nowMs() - member.lastSeenAt.getTime() > 10 * 60_000) {
     await db.update(members).set({ lastSeenAt: new Date(), claimedAt: member.claimedAt ?? new Date() }).where(eq(members.id, member.id));
   }
 
@@ -137,7 +137,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
     resolvedData = { pairs, ...(await guessScores(round.id)) };
   }
 
-  const eventPassed = round.eventAt ? round.eventAt.getTime() < Date.now() : false;
+  const eventPassed = round.eventAt ? round.eventAt.getTime() < nowMs() : false;
   const showThanks = modules.thanksWall && (resolved || eventPassed);
   let thanks: MemberCtx["thanks"] = [];
   if (showThanks) {
@@ -216,7 +216,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
           {round.eventAt && <span className="chip">🗓️ {formatDateTime(round.eventAt)}</span>}
           {round.eventPlace && <span className="chip">📍 {round.eventPlace}</span>}
         </div>
-        {modules.countdown && round.eventAt && round.eventAt.getTime() > Date.now() && (
+        {modules.countdown && round.eventAt && round.eventAt.getTime() > nowMs() && (
           <div className="mt-5">
             <Countdown target={round.eventAt.toISOString()} label="bis zur Bescherung" />
           </div>
