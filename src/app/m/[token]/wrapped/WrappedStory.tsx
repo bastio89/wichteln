@@ -26,7 +26,7 @@ export type WrappedData = {
     caughtBy: P[];
     rank: number;
     points: number;
-    best: (P & { points: number }) | null;
+    best: { people: P[]; points: number } | null;
     undercover: P[];
   };
   group: {
@@ -190,8 +190,8 @@ export function WrappedStory({ data, backHref }: { data: WrappedData; backHref: 
     if (data.guessing.enabled && data.guessing.best)
       awards.push(
         <Line key="best" delay={0.4}>
-          🥇 Meisterdetektiv: {data.guessing.best.avatar} {data.guessing.best.name} ({data.guessing.best.points}{" "}
-          Treffer)
+          🥇 {data.guessing.best.people.length > 1 ? "Meisterdetektive" : "Meisterdetektiv"}: {names(data.guessing.best.people)} (
+          {data.guessing.best.points} Treffer)
         </Line>,
       );
     if (data.guessing.enabled && data.guessing.undercover.length)
@@ -283,7 +283,7 @@ export function WrappedStory({ data, backHref }: { data: WrappedData; backHref: 
   }, [index, paused, last, slides.length]);
 
   const shareText = `Unser Wichtel-Wrapped ${data.year} (${data.groupName}): ${data.group.people} Wichtel, ${data.group.wishes} Wünsche, ${data.group.questions} geheime Fragen${
-    data.guessing.best ? ` – Meisterdetektiv: ${data.guessing.best.name}` : ""
+    data.guessing.best ? ` – Meisterdetektiv: ${data.guessing.best.people.map((p) => p.name).join(" & ")}` : ""
   } 🎁🎄`;
 
   const slide = slides[index];

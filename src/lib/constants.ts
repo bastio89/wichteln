@@ -69,3 +69,10 @@ export function budgetText(min: number | null, max: number | null): string {
   if (min) return `ab ${min} €`;
   return "";
 }
+
+/** Erster Avatar, den in der Gruppe noch niemand hat – damit nicht alle gleich aussehen. */
+export function freeAvatar(used: (string | null | undefined)[]): string {
+  const taken = new Set(used);
+  const free = AVATARS.filter((a) => !taken.has(a));
+  return free.length ? free[0] : AVATARS[used.length % AVATARS.length];
+}

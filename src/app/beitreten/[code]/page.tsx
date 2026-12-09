@@ -1,6 +1,7 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import { db } from "@/lib/db";
+import { freeAvatar } from "@/lib/constants";
 import { groups, members } from "@/lib/db/schema";
 import { currentRound, roundParticipantIds } from "@/lib/wichtel";
 import { ActionForm, Field, SubmitButton } from "@/components/ui/forms";
@@ -66,7 +67,7 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
           </Field>
           <div>
             <span className="label">Such dir einen Avatar aus</span>
-            <AvatarPicker name="avatar" />
+            <AvatarPicker name="avatar" defaultValue={freeAvatar(people.map((p) => p.avatar))} />
           </div>
           <SubmitButton className="btn-primary btn-lg w-full">Ich bin dabei! 🎉</SubmitButton>
           <p className="text-center text-xs text-ink-soft">Kein Konto, keine E-Mail nötig. Du bekommst sofort deinen persönlichen Link.</p>

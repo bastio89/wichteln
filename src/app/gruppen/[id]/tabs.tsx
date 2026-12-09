@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { assignments, type Group, type Member, type Round, type RoundModules, type RoundRules } from "@/lib/db/schema";
-import { DEFAULT_MODULES, MODULE_INFO, REVEAL_STYLES, THEMES, VARIANTS, budgetText } from "@/lib/constants";
+import { DEFAULT_MODULES, MODULE_INFO, REVEAL_STYLES, THEMES, VARIANTS, budgetText, freeAvatar } from "@/lib/constants";
 import { dateToBerlinLocal, formatDateTime, formatShort } from "@/lib/time";
 import { guessScores } from "@/lib/live";
 import { ActionForm, Field, SubmitButton, ToggleRow } from "@/components/ui/forms";
@@ -204,6 +204,7 @@ function Info({ k, v }: { k: string; v: string }) {
 export function MembersTab({ ctx }: { ctx: AdminCtx }) {
   const { group, round } = ctx;
   const planning = round.status === "planung";
+  const nextAvatar = freeAvatar(ctx.members.map((m) => m.avatar));
   return (
     <div className="space-y-5">
       <Section title="👥 Teilnehmer" aside={<span className="chip">{ctx.participantIds.size} in Runde {round.year}</span>}>
@@ -324,7 +325,7 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
               <option key={h} value={h!} />
             ))}
           </datalist>
-          <AvatarPicker name="avatar" />
+          <AvatarPicker key={nextAvatar} name="avatar" defaultValue={nextAvatar} />
           <SubmitButton className="btn-primary">Hinzufügen</SubmitButton>
         </ActionForm>
       </Section>
@@ -630,7 +631,7 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
             <p className="font-bold">📺 So läuft die Live-Show</p>
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               <li>Du startest die Show – sie öffnet sich als Bildschirm-Ansicht. Am besten auf Fernseher oder Laptop.</li>
-              <li>Alle öffnen ihren persönlichen Link auf dem Handy und tippen „Ich bin da“.</li>
+              <li>Alle öffnen ihren persönlichen Link auf dem Handy und tippen auf „Zur Live-Show“.</li>
               <li>Reihum zieht jeder sein Los auf dem Handy, der Bildschirm sorgt für Trommelwirbel und Konfetti – ohne Namen zu verraten.</li>
               <li>Wer nicht dabei ist, öffnet sein Los später über seinen Link.</li>
             </ol>

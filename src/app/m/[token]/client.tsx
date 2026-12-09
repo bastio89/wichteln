@@ -85,7 +85,9 @@ export function ReplayReveal({ style, receivers, pool }: { style: RevealStyle; r
 export function RememberLink({ token, group, name, avatar }: { token: string; group: string; name: string; avatar: string }) {
   useEffect(() => {
     try {
-      const list = JSON.parse(localStorage.getItem("ww_links") ?? "[]") as { token: string }[];
+      const list = JSON.parse(localStorage.getItem("ww_links") ?? "[]") as {
+        token: string;
+      }[];
       const next = [{ token, group, name, avatar, at: Date.now() }, ...list.filter((l) => l.token !== token)].slice(0, 20);
       localStorage.setItem("ww_links", JSON.stringify(next));
     } catch {}
@@ -106,7 +108,8 @@ export function PushToggle({ token, vapidKey }: { token: string; vapidKey: strin
 
   useEffect(() => {
     const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone;
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone;
     let next: typeof state;
     if (!vapidKey || !("serviceWorker" in navigator)) next = "unsupported";
     else if (!("PushManager" in window)) next = ios && !standalone ? "ios-install" : "unsupported";
@@ -132,7 +135,10 @@ export function PushToggle({ token, vapidKey }: { token: string; vapidKey: strin
         const reg = await navigator.serviceWorker.ready;
         const sub =
           (await reg.pushManager.getSubscription()) ??
-          (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToUint8Array(vapidKey!) }));
+          (await reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(vapidKey!),
+          }));
         await savePushAction(token, sub.toJSON() as never);
         setState("on");
         await testPushAction(token);
@@ -145,11 +151,22 @@ export function PushToggle({ token, vapidKey }: { token: string; vapidKey: strin
   if (state === "ios-install")
     return (
       <p className="flex items-start gap-2 text-sm text-ink-soft">
-        <Smartphone size={18} className="mt-0.5 shrink-0" /> Für Benachrichtigungen auf dem iPhone: Teilen-Knopf → „Zum Home-Bildschirm“, dann die App von dort öffnen.
+        <Smartphone size={18} className="mt-0.5 shrink-0" /> Für Benachrichtigungen auf dem iPhone: Teilen-Knopf → „Zum
+        Home-Bildschirm“, dann die App von dort öffnen.
       </p>
     );
-  if (state === "denied") return <p className="text-sm text-ink-soft"><BellOff size={16} className="inline" /> Benachrichtigungen sind im Browser blockiert.</p>;
-  if (state === "on") return <p className="text-sm font-semibold text-emerald-700"><Bell size={16} className="inline" /> Benachrichtigungen sind an.</p>;
+  if (state === "denied")
+    return (
+      <p className="text-sm text-ink-soft">
+        <BellOff size={16} className="inline" /> Benachrichtigungen sind im Browser blockiert.
+      </p>
+    );
+  if (state === "on")
+    return (
+      <p className="text-sm font-semibold text-emerald-700">
+        <Bell size={16} className="inline" /> Benachrichtigungen sind an.
+      </p>
+    );
   return (
     <button type="button" className="btn btn-secondary btn-sm" onClick={enable} disabled={pending}>
       <Bell size={16} /> {pending ? "Einen Moment …" : "Benachrichtigungen aktivieren"}
@@ -176,34 +193,37 @@ export function PhotoInput() {
   const hRef = useRef<HTMLInputElement>(null);
   return (
     <div>
-      <input
-        ref={fileRef}
-        type="file"
-        name="photo"
-        accept="image/*"
-        className="block w-full text-sm file:mr-3 file:rounded-xl file:border-0 file:bg-secondary file:px-4 file:py-2 file:font-bold file:text-white"
-        onChange={async (e) => {
-          const f = e.target.files?.[0];
-          if (!f) return setPreview(null);
-          const img = await createImageBitmap(f).catch(() => null);
-          if (!img) return;
-          const max = 1600;
-          const scale = Math.min(1, max / Math.max(img.width, img.height));
-          const canvas = document.createElement("canvas");
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
-          if (!blob) return;
-          const file = new File([blob], "foto.jpg", { type: "image/jpeg" });
-          const dt = new DataTransfer();
-          dt.items.add(file);
-          if (fileRef.current) fileRef.current.files = dt.files;
-          if (wRef.current) wRef.current.value = String(canvas.width);
-          if (hRef.current) hRef.current.value = String(canvas.height);
-          setPreview(URL.createObjectURL(blob));
-        }}
-      />
+      <label className="btn btn-secondary btn-sm cursor-pointer">
+        📷 {preview ? "Anderes Foto wählen" : "Foto hinzufügen"}
+        <input
+          ref={fileRef}
+          type="file"
+          name="photo"
+          accept="image/*"
+          className="sr-only"
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return setPreview(null);
+            const img = await createImageBitmap(f).catch(() => null);
+            if (!img) return;
+            const max = 1600;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const blob: Blob | null = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+            if (!blob) return;
+            const file = new File([blob], "foto.jpg", { type: "image/jpeg" });
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            if (fileRef.current) fileRef.current.files = dt.files;
+            if (wRef.current) wRef.current.value = String(canvas.width);
+            if (hRef.current) hRef.current.value = String(canvas.height);
+            setPreview(URL.createObjectURL(blob));
+          }}
+        />
+      </label>
       <input ref={wRef} type="hidden" name="w" />
       <input ref={hRef} type="hidden" name="h" />
       {/* eslint-disable-next-line @next/next/no-img-element */}

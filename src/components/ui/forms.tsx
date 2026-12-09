@@ -20,6 +20,47 @@ export function SubmitButton({
   );
 }
 
+type Snapshot = [string, FormDataEntryValue][];
+
+/** Merkt sich die Eingaben beim Absenden … */
+export function snapshotForm(form: HTMLFormElement | null): Snapshot | null {
+  return form ? [...new FormData(form).entries()] : null;
+}
+
+/**
+ * … und setzt sie wieder ein, wenn die Aktion einen Fehler meldet.
+ * React leert Formulare nach jeder Aktion – bei einem Tippfehler soll aber nicht alles weg sein.
+ * Passwörter und Dateien werden bewusst nicht wiederhergestellt.
+ */
+export function restoreForm(form: HTMLFormElement, snap: Snapshot) {
+  const byName = new Map<string, string[]>();
+  for (const [k, v] of snap) if (typeof v === "string") byName.set(k, [...(byName.get(k) ?? []), v]);
+  const used = new Map<string, number>();
+  for (const el of Array.from(form.elements)) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement) || !el.name) continue;
+    const values = byName.get(el.name) ?? [];
+    if (el instanceof HTMLInputElement) {
+      if (["password", "file", "hidden", "submit", "button"].includes(el.type)) continue;
+      if (el.type === "checkbox" || el.type === "radio") {
+        el.checked = values.includes(el.value);
+        continue;
+      }
+    }
+    const i = used.get(el.name) ?? 0;
+    used.set(el.name, i + 1);
+    if (values[i] !== undefined) el.value = values[i];
+  }
+}
+
+export function useKeepOnError(state: { error?: string | null } | null | undefined) {
+  const ref = useRef<HTMLFormElement>(null);
+  const snap = useRef<Snapshot | null>(null);
+  useEffect(() => {
+    if (state?.error && ref.current && snap.current) restoreForm(ref.current, snap.current);
+  }, [state]);
+  return { ref, onSubmit: () => void (snap.current = snapshotForm(ref.current)) };
+}
+
 export function ActionForm({
   action,
   children,
@@ -34,7 +75,7 @@ export function ActionForm({
   onSuccess?: () => void;
 }) {
   const [state, formAction] = useActionState(action, null);
-  const ref = useRef<HTMLFormElement>(null);
+  const { ref, onSubmit } = useKeepOnError(state);
   useEffect(() => {
     if (state?.ok) {
       if (resetOnSuccess) ref.current?.reset();
@@ -43,7 +84,7 @@ export function ActionForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
   return (
-    <form ref={ref} action={formAction} className={className}>
+    <form ref={ref} action={formAction} onSubmit={onSubmit} className={className}>
       {children}
       {state?.error && (
         <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">

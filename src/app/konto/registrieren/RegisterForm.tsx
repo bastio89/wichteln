@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useActionState } from "react";
-import { Field, SubmitButton } from "@/components/ui/forms";
+import { Field, SubmitButton, useKeepOnError } from "@/components/ui/forms";
 import { registerAction, type AuthState } from "../actions";
 import { AddPasskeyButton } from "../PasskeyButtons";
 import { RecoveryCodes } from "../RecoveryCodes";
 
 export function RegisterForm({ next }: { next: string }) {
   const [state, action] = useActionState<AuthState, FormData>(registerAction, null);
+  const { ref: formRef, onSubmit: keepValues } = useKeepOnError(state);
 
   if (state?.codes) {
     return (
@@ -27,7 +28,7 @@ export function RegisterForm({ next }: { next: string }) {
   }
 
   return (
-    <form action={action} className="space-y-4">
+    <form ref={formRef} onSubmit={keepValues} action={action} className="space-y-4">
       <h1 className="font-display text-3xl font-bold">Konto anlegen</h1>
       <p className="text-ink-soft">Ein Konto brauchst du, um Wichtelgruppen zu organisieren – oder um deine Gruppen und Wunschlisten an einem Ort zu haben.</p>
       <Field label="Dein Name" hint="So sehen dich die anderen.">

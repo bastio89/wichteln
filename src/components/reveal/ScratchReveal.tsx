@@ -16,7 +16,7 @@ export function ScratchReveal({ load, onDone }: { load: () => Promise<Receiver[]
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const ctx = c.getContext("2d")!;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
     const rect = c.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     c.width = rect.width * dpr;
@@ -42,7 +42,7 @@ export function ScratchReveal({ load, onDone }: { load: () => Promise<Receiver[]
   const scratch = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const c = canvas.current;
     if (!c || cleared) return;
-    const ctx = c.getContext("2d")!;
+    const ctx = c.getContext("2d", { willReadFrequently: true })!;
     const rect = c.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;

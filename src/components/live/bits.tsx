@@ -74,7 +74,7 @@ export function Leaderboard({
                 )}
               >
                 <span className="flex items-center gap-3 text-xl">
-                  <span className="text-3xl">{medals[i]}</span>
+                  <span className="text-3xl">{medals[leaderboard.filter((r) => r.points > row.points).length] ?? "🏅"}</span>
                   <span>{people.get(row.id)?.avatar}</span>
                   <span className="font-display font-bold">{people.get(row.id)?.name}</span>
                 </span>

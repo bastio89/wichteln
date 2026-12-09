@@ -18,7 +18,10 @@ type DrawState = Extract<PublicLiveState, { kind: "auslosung" }> & MemberExtras;
 type ResolveState = Extract<PublicLiveState, { kind: "aufloesung" }> & MemberExtras;
 
 function buzz(pattern: number | number[]) {
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate(pattern);
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+  // Browser erlauben Vibration erst nach einer ersten Berührung der Seite
+  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return;
+  navigator.vibrate(pattern);
 }
 
 export function LivePhone({ token, myName }: { token: string; myName: string }) {
@@ -237,8 +240,10 @@ function ResolvePhone({ s }: { s: ResolveState }) {
     }
   }, [showResult, aboutMe, iAmGiver, correct]);
 
-  const myRank = s.leaderboard ? s.leaderboard.findIndex((r) => r.id === s.me) + 1 : 0;
-  const myPoints = s.leaderboard?.find((r) => r.id === s.me)?.points ?? 0;
+  const mine = s.leaderboard?.find((r) => r.id === s.me);
+  const myPoints = mine?.points ?? 0;
+  // Gleichstand teilt sich den Platz
+  const myRank = mine && s.leaderboard ? s.leaderboard.filter((r) => r.points > myPoints).length + 1 : 0;
 
   return (
     <div className="card text-center">

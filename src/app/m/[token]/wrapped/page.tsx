@@ -69,8 +69,8 @@ export default async function WrappedPage({ params }: { params: Promise<{ token:
   const caughtBy = mine
     .map((p) => p.receiverId)
     .filter((r) => guessRows.some((g) => g.guesserId === r && g.guessedId === member.id));
-  const rank = score.leaderboard.findIndex((r) => r.id === member.id) + 1;
   const myPoints = score.leaderboard.find((r) => r.id === member.id)?.points ?? 0;
+  const rank = score.leaderboard.some((r) => r.id === member.id) ? score.leaderboard.filter((r) => r.points > myPoints).length + 1 : 0;
   const best = score.leaderboard[0];
 
   // Wer hat in der Gruppe die meisten Fragen gestellt?
@@ -126,7 +126,10 @@ export default async function WrappedPage({ params }: { params: Promise<{ token:
       caughtBy: caughtBy.map(person),
       rank,
       points: myPoints,
-      best: best && best.points > 0 ? { ...person(best.id), points: best.points } : null,
+      best:
+        best && best.points > 0
+          ? { people: score.leaderboard.filter((r) => r.points === best.points).map((r) => person(r.id)), points: best.points }
+          : null,
       undercover: score.undercover.map(person),
     },
     group: {

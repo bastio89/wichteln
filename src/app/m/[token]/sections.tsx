@@ -176,7 +176,7 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
 
           {modules.wishlist && <ReceiverWishes wishes={g.wishes} profile={g.receiver.profile} name={g.receiver.name} />}
 
-          {(modules.questions || modules.hints) && (
+          {(modules.questions || modules.hints) && !ctx.resolved && (
             <div className="grid gap-4 sm:grid-cols-2">
               {modules.questions && (
                 <div className="space-y-3 rounded-2xl bg-white/70 p-4">
