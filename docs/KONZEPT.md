@@ -123,6 +123,13 @@ Supabase · bestehendes Projekt „bitebudget“
 - **Sicherheit:** Die persönlichen Links sind nicht zu erraten und werden nur verschlüsselt (als Hash) gespeichert. Eine Begrenzung von Anfragen schützt gegen Durchprobieren. Gruppen anlegen geht nur mit Einladungscode (Empfehlung). Von Fotos werden Standortdaten entfernt.
 - **Kosten:** Die kostenlosen Stufen von Vercel und Supabase reichen. Hinweis: Kostenlose Supabase-Projekte pausieren nach 7 Tagen ohne Aktivität. Das gilt für „bitebudget“ schon heute und betrifft dann auch die Wichtel-App.
 
+### Betrieb (Stand: live auf wichteln-topaz.vercel.app)
+
+- **Von der Supabase-Integration in Vercel** kommen `POSTGRES_URL` (nur der Pooler-Host wird genutzt), `NEXT_PUBLIC_SUPABASE_URL` und `NEXT_PUBLIC_SUPABASE_ANON_KEY` bzw. `…_PUBLISHABLE_KEY` (Realtime).
+- **Selbst eingetragen:** `WICHTELN_DB_PASSWORD` (Rolle `wichteln_app`), `AUTH_SECRET`, `CRON_SECRET`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`, `APP_ORIGIN`. Lokal reicht `DATABASE_URL` statt Passwort + Integration.
+- **Verbindung** läuft über den Transaktions-Pooler (Port 6543) als `wichteln_app.<projekt-ref>`, ohne Prepared Statements und ohne Pipelining (`src/lib/db/index.ts`) – sonst bleiben parallele Abfragen im Pooler hängen.
+- **Prüfen:** `/api/health` meldet, ob die Datenbank erreichbar ist. Täglich um 17 Uhr (UTC) laufen die Push-Erinnerungen (`/api/cron/erinnerungen`).
+
 ---
 
 ## 8. Zeitplan bis Weihnachten
