@@ -1,6 +1,8 @@
 import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InstallCard } from "@/components/install/InstallCard";
+import { InstallGuide } from "@/components/install/InstallGuide";
 import { appOrigin, clientIp, getAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
@@ -78,19 +80,32 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
 
   // „Zuletzt da“ aktualisieren (höchstens alle 10 Minuten)
   if (!member.lastSeenAt || nowMs() - member.lastSeenAt.getTime() > 10 * 60_000) {
-    await db.update(members).set({ lastSeenAt: new Date(), claimedAt: member.claimedAt ?? new Date() }).where(eq(members.id, member.id));
+    await db
+      .update(members)
+      .set({ lastSeenAt: new Date(), claimedAt: member.claimedAt ?? new Date() })
+      .where(eq(members.id, member.id));
   }
 
   const modules = modulesOf(round);
   const rules = rulesOf(round);
   const participantIds = await roundParticipantIds(round.id);
   const groupPeople = await db
-    .select({ id: members.id, name: members.name, avatar: members.avatar, guardianMemberId: members.guardianMemberId, tokenEnc: members.tokenEnc })
+    .select({
+      id: members.id,
+      name: members.name,
+      avatar: members.avatar,
+      guardianMemberId: members.guardianMemberId,
+      tokenEnc: members.tokenEnc,
+    })
     .from(members)
     .where(and(eq(members.groupId, group.id), isNull(members.removedAt)))
     .orderBy(asc(members.createdAt));
   const people = new Map(groupPeople.map((p) => [p.id, { id: p.id, name: p.name, avatar: p.avatar }]));
-  const participants = participantIds.map((id) => people.get(id)).filter(Boolean) as { id: string; name: string; avatar: string }[];
+  const participants = participantIds.map((id) => people.get(id)).filter(Boolean) as {
+    id: string;
+    name: string;
+    avatar: string;
+  }[];
 
   // Mein Los (ich als Schenker)
   const givingRows = await db
@@ -112,7 +127,9 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
   const receivingIds = receivingRows.map((r) => r.id);
 
   const [receiverWishes, threadMsgs, myWishes, myGuessRows, events, live, wards] = await Promise.all([
-    receiverIds.length ? db.select().from(wishes).where(inArray(wishes.memberId, receiverIds)).orderBy(asc(wishes.priority), asc(wishes.createdAt)) : [],
+    receiverIds.length
+      ? db.select().from(wishes).where(inArray(wishes.memberId, receiverIds)).orderBy(asc(wishes.priority), asc(wishes.createdAt))
+      : [],
     givingIds.length || receivingIds.length
       ? db
           .select()
@@ -121,7 +138,10 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
           .orderBy(asc(messages.createdAt))
       : [],
     db.select().from(wishes).where(eq(wishes.memberId, member.id)).orderBy(asc(wishes.priority), asc(wishes.createdAt)),
-    db.select({ id: guesses.guessedId }).from(guesses).where(and(eq(guesses.roundId, round.id), eq(guesses.guesserId, member.id))),
+    db
+      .select({ id: guesses.guessedId })
+      .from(guesses)
+      .where(and(eq(guesses.roundId, round.id), eq(guesses.guesserId, member.id))),
     db.select().from(groupEvents).where(eq(groupEvents.groupId, group.id)).orderBy(desc(groupEvents.createdAt)).limit(6),
     activeLive(round.id),
     Promise.resolve(groupPeople.filter((p) => p.guardianMemberId === member.id)),
@@ -148,7 +168,15 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       .where(eq(thanksPosts.roundId, round.id))
       .orderBy(desc(thanksPosts.createdAt));
     const reactions = posts.length
-      ? await db.select().from(thanksReactions).where(inArray(thanksReactions.postId, posts.map((p) => p.post.id)))
+      ? await db
+          .select()
+          .from(thanksReactions)
+          .where(
+            inArray(
+              thanksReactions.postId,
+              posts.map((p) => p.post.id),
+            ),
+          )
       : [];
     thanks = posts.map(({ post, w, h }) => ({
       ...post,
@@ -160,7 +188,8 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
 
   const liveDrawActive = live?.kind === "auslosung";
   const liveDrawHappened = round.revealMode === "live" ? await hadLive(round.id, "auslosung") : false;
-  const canReveal = revealOpen(round) && !liveDrawActive && givingRows.length > 0 && (round.revealMode === "link" || liveDrawHappened);
+  const canReveal =
+    revealOpen(round) && !liveDrawActive && givingRows.length > 0 && (round.revealMode === "link" || liveDrawHappened);
 
   const account = await getAccount();
   const origin = await appOrigin();
@@ -212,7 +241,12 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         </h1>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           {budget && <span className="chip">💶 {budget}</span>}
-          {variant && <span className="chip">🎁 {variant.label}{round.variantNote ? `: ${round.variantNote}` : ""}</span>}
+          {variant && (
+            <span className="chip">
+              🎁 {variant.label}
+              {round.variantNote ? `: ${round.variantNote}` : ""}
+            </span>
+          )}
           {round.eventAt && <span className="chip">🗓️ {formatDateTime(round.eventAt)}</span>}
           {round.eventPlace && <span className="chip">📍 {round.eventPlace}</span>}
         </div>
@@ -224,10 +258,15 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       </section>
 
       {live && (
-        <Link href={`/m/${token}/live`} className="card animate-pulse-ring flex items-center justify-between gap-3 border-2 border-primary">
+        <Link
+          href={`/m/${token}/live`}
+          className="card animate-pulse-ring flex items-center justify-between gap-3 border-2 border-primary"
+        >
           <span>
             <span className="block font-display text-2xl font-bold">🎬 Live-Show läuft!</span>
-            <span className="text-ink-soft">{live.kind === "auslosung" ? "Die Lose werden gezogen – mach mit!" : "Die große Auflösung – sei dabei!"}</span>
+            <span className="text-ink-soft">
+              {live.kind === "auslosung" ? "Die Lose werden gezogen – mach mit!" : "Die große Auflösung – sei dabei!"}
+            </span>
           </span>
           <span className="btn btn-primary">Mitmachen →</span>
         </Link>
@@ -241,6 +280,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       )}
 
       {ctx.isParticipant && <GivingSection ctx={ctx} liveDrawActive={liveDrawActive} />}
+      <InstallCard pushHint={modules.reminders} />
       {ctx.isParticipant && round.status !== "planung" && (modules.questions || modules.hints) && <PostSection ctx={ctx} />}
       {ctx.isParticipant && modules.guessing && round.status === "gezogen" && <GuessSection ctx={ctx} />}
       {resolved && <ResolvedSection ctx={ctx} />}
@@ -277,10 +317,16 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       <section className="card space-y-4">
         <h2 className="font-display text-2xl font-bold">🔖 Damit du wieder herfindest</h2>
         <p className="text-sm text-ink-soft">
-          Das ist dein persönlicher Link – er gehört nur dir. Speichere ihn als Lesezeichen oder leg die Seite auf deinen
-          Homescreen (Teilen-Knopf → „Zum Home-Bildschirm“).
+          Das ist dein persönlicher Link – er gehört nur dir. Speichere ihn als Lesezeichen oder leg Wichtelwerk als App auf
+          deinen Home-Bildschirm.
         </p>
         <CopyButton text={myUrl} label="Meinen Link kopieren" />
+        <details className="group rounded-2xl bg-paper-2 p-3">
+          <summary className="cursor-pointer font-semibold">📲 So speicherst du Wichtelwerk als App</summary>
+          <div className="mt-3">
+            <InstallGuide />
+          </div>
+        </details>
         {modules.reminders && <PushToggle token={token} vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />}
         {account ? (
           member.accountId === account.id ? (

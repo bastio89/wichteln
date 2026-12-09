@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getAccount } from "@/lib/auth";
+import { InstallGuide } from "@/components/install/InstallGuide";
 import { MyLinks } from "./MyLinks";
 
 const FEATURES = [
@@ -19,9 +20,15 @@ export default async function Home() {
     <div className="space-y-12 pt-6">
       <section className="relative text-center">
         <div className="mx-auto mb-4 flex justify-center gap-3 text-5xl">
-          <span className="animate-float" style={{ animationDelay: "0s" }}>🎁</span>
-          <span className="animate-float" style={{ animationDelay: ".4s" }}>🎄</span>
-          <span className="animate-float" style={{ animationDelay: ".8s" }}>🦌</span>
+          <span className="animate-float" style={{ animationDelay: "0s" }}>
+            🎁
+          </span>
+          <span className="animate-float" style={{ animationDelay: ".4s" }}>
+            🎄
+          </span>
+          <span className="animate-float" style={{ animationDelay: ".8s" }}>
+            🦌
+          </span>
         </div>
         <h1 className="font-display text-5xl font-bold leading-tight sm:text-7xl">
           Wichteln, aber
@@ -29,8 +36,8 @@ export default async function Home() {
           <span className="text-accent">richtig magisch.</span>
         </h1>
         <p className="mx-auto mt-4 max-w-xl text-lg text-on-dark/85">
-          Lose ziehen als kleines Erlebnis, Wunschlisten, anonyme Fragen und eine große Auflösung unterm Weihnachtsbaum.
-          Für Familie, Freunde und alle, die es lieben, sich zu beschenken.
+          Lose ziehen als kleines Erlebnis, Wunschlisten, anonyme Fragen und eine große Auflösung unterm Weihnachtsbaum. Für
+          Familie, Freunde und alle, die es lieben, sich zu beschenken.
         </p>
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link href={account ? "/gruppen/neu" : "/konto/registrieren?weiter=/gruppen/neu"} className="btn btn-primary btn-lg">
@@ -74,12 +81,26 @@ export default async function Home() {
             ["4", "Bescherung", "Raten, auflösen, Danke sagen. 🎉"],
           ].map(([n, t, d]) => (
             <li key={n} className="text-center">
-              <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary font-display text-2xl font-bold text-white">{n}</div>
+              <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary font-display text-2xl font-bold text-white">
+                {n}
+              </div>
               <h3 className="mt-2 font-display text-lg font-bold">{t}</h3>
               <p className="text-sm text-ink-soft">{d}</p>
             </li>
           ))}
         </ol>
+      </section>
+
+      <section className="card space-y-4">
+        <div className="text-center">
+          <h2 className="font-display text-3xl font-bold">📲 Als App aufs Handy</h2>
+          <p className="mx-auto mt-1 max-w-2xl text-ink-soft">
+            Wichtelwerk ist eine Web-App: Einmal auf den Home-Bildschirm gelegt, startet es mit einem Tipp wie eine richtige App –
+            ohne App Store und ohne Download. Am besten machst du das auf deiner persönlichen Wichtel-Seite, dann öffnet die App
+            direkt dein Los. Auf dem iPhone kommen Erinnerungen nur so an.
+          </p>
+        </div>
+        <InstallGuide />
       </section>
     </div>
   );
