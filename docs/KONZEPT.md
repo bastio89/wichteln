@@ -1,10 +1,11 @@
 # Wichtel-App – Konzept
 
-> **Entwurf v1** · Stand: Mi., 9. Dezember 2026 · Status: zur Abstimmung
+> **Entwurf v2** · Stand: Mi., 9. Dezember 2026 · Status: zur Abstimmung
+> v2: Hosting auf Vercel, Datenbank in Supabase (Projekt „bitebudget“) statt Docker + Tailscale
 
 ## 1. Die Idee in einem Satz
 
-Eine selbst gehostete, verspielt-festliche Wichtel-App. Jede Gruppe stellt ihr Wichteln wie einen Baukasten zusammen, vom Losziehen als kleine Show bis zur großen Auflösung an Heiligabend.
+Eine verspielt-festliche Wichtel-App. Jede Gruppe stellt ihr Wichteln wie einen Baukasten zusammen, vom Losziehen als kleine Show bis zur großen Auflösung an Heiligabend.
 
 ---
 
@@ -12,7 +13,7 @@ Eine selbst gehostete, verspielt-festliche Wichtel-App. Jede Gruppe stellt ihr W
 
 | Rolle | Was sie tut | Zugang |
 |---|---|---|
-| **Betreiber** (du) | Betreibt die App auf eurem Gerät zuhause und entscheidet, wer Gruppen anlegen darf | Konto |
+| **Betreiber** (du) | Betreibt die App und entscheidet, wer Gruppen anlegen darf | Konto |
 | **Organisator** | Legt Gruppen an, lädt ein, stellt Regeln und Module ein, startet die Auslosung. Kann selbst mitspielen, ohne die Paarungen zu sehen | Konto (Passkey oder Passwort) |
 | **Teilnehmer** | Trägt Wünsche ein, zieht sein Los, beschenkt seinen Wichtel | Nur der persönliche Link, Konto optional |
 | **Betreute Teilnehmer** | z. B. Kinder ohne Handy. Ein Elternteil verwaltet das Profil mit | Über den Link des Elternteils |
@@ -103,19 +104,24 @@ Eine selbst gehostete, verspielt-festliche Wichtel-App. Jede Gruppe stellt ihr W
 ## 7. Technik und Betrieb
 
 ```
-Immer-an-Gerät (Raspberry Pi / NAS / alter Rechner)
-└── docker compose
-    ├── app        Next.js (TypeScript), SQLite-Datenbank als Datei im Volume
-    └── tailscale  veröffentlicht die App per Funnel unter
-                   https://<name>.<dein-tailnet>.ts.net
+GitHub · bastio89/wichteln
+   │  jeder Push wird automatisch veröffentlicht
+   ▼
+Vercel · neues Projekt „wichteln“ (Next.js, TypeScript)
+   │  nur vom Server aus, mit eigener Datenbank-Rolle
+   ▼
+Supabase · bestehendes Projekt „bitebudget“
+   └── eigenes Schema „wichteln“, komplett getrennt von BiteBudget und ¡Vamos!
 ```
 
-- **Ein Befehl startet alles:** `docker compose up -d`. Auf dem Gerät muss Tailscale nicht einmal installiert sein, das übernimmt der Container.
-- Läuft auf **ARM** (Raspberry Pi) und **x86** (die meisten NAS und PCs)
-- **Echtzeit** für Live-Show und Rate-Spiel läuft direkt über die App, ein Extra-Dienst ist nicht nötig
-- **Backup:** Die Datenbank ist eine einzige Datei. Ein nächtliches automatisches Backup kommt dazu
-- **Sicherheit:** nicht erratbare Links und Begrenzung von Anfragen gegen Durchprobieren. Gruppen anlegen geht nur mit einem Einladungscode von dir (Empfehlung). Von Fotos werden Standortdaten entfernt. **Alle Daten bleiben bei dir zuhause.**
-- **Deine Schritte:** kostenloses Tailscale-Konto anlegen, HTTPS und Funnel in der Admin-Konsole aktivieren, einen Auth-Key erzeugen und in die `.env` eintragen, dann starten. Eine Schritt-für-Schritt-Anleitung liefere ich mit.
+- **Eigener Bereich in „bitebudget“:** Alle Wichtel-Tabellen liegen im eigenen Schema `wichteln`. Die App meldet sich mit einer eigenen Datenbank-Rolle an, die nur dieses Schema sieht. BiteBudget- und ¡Vamos!-Daten kann sie weder lesen noch ändern. Umgekehrt ist das Wichtel-Schema nicht über die öffentliche Supabase-Schnittstelle erreichbar.
+- **Kein Supabase-Login:** Die Benutzerverwaltung von Supabase (`auth.users`) gilt für das ganze Projekt. Wichtel-Konten würden dort mit BiteBudget-Konten vermischt. Deshalb bekommt die Wichtel-App eine eigene schlanke Anmeldung (Link, Passkey, Passwort) im eigenen Schema. Das passt ohnehin zu „ohne E-Mail“.
+- **Echtzeit** für Live-Show und Rate-Spiel läuft über Supabase Realtime. Über diesen Kanal laufen nur Show-Effekte, nie die Information, wer wen gezogen hat.
+- **Fotos** (Danke-Wand) liegen in Supabase Storage, in einem eigenen privaten Bucket.
+- **Datenbank-Änderungen** liegen als versionierte Migrationen im Repo. Zugangsdaten stehen nur als Umgebungsvariablen in Vercel, nie im Code.
+- **Adresse:** `https://<name>.vercel.app`, eine eigene Domain lässt sich jederzeit nachrüsten. Die Hauptadresse ist ohne Vercel-Login erreichbar (sonst kommt Oma nicht rein), Vorschau-Versionen bleiben geschützt.
+- **Sicherheit:** Die persönlichen Links sind nicht zu erraten und werden nur verschlüsselt (als Hash) gespeichert. Eine Begrenzung von Anfragen schützt gegen Durchprobieren. Gruppen anlegen geht nur mit Einladungscode (Empfehlung). Von Fotos werden Standortdaten entfernt.
+- **Kosten:** Die kostenlosen Stufen von Vercel und Supabase reichen. Hinweis: Kostenlose Supabase-Projekte pausieren nach 7 Tagen ohne Aktivität. Das gilt für „bitebudget“ schon heute und betrifft dann auch die Wichtel-App.
 
 ---
 
@@ -125,7 +131,7 @@ Immer-an-Gerät (Raspberry Pi / NAS / alter Rechner)
 
 | Welle | Ziel | Inhalt |
 |---|---|---|
-| **1 · Los geht's** | **Sa./So. 12.–13.12.**, damit ihr am 3. Advent auslosen könnt | Docker und Funnel, Konten, Gruppen und Runden, Einladungslink, persönliche Links, WhatsApp-Teilen, Haushalte und Kinderprofile, alle Regeln inkl. Vorjahre nachtragen, Auslosung mit Regel-Check, Enthüllung per Link (Rubbellos und Geschenk), Budget, Datum und Variante, Wunschliste, festliches Design · *Live-Show-Auslosung nur, falls ihr dieses Jahr gemeinsam lost* |
+| **1 · Los geht's** | **Sa./So. 12.–13.12.**, damit ihr am 3. Advent auslosen könnt | Einrichtung von Vercel und Supabase, Konten, Gruppen und Runden, Einladungslink, persönliche Links, WhatsApp-Teilen, Haushalte und Kinderprofile, alle Regeln inkl. Vorjahre nachtragen, Auslosung mit Regel-Check, Enthüllung per Link (Rubbellos und Geschenk), Budget, Datum und Variante, Wunschliste, festliches Design · *Live-Show-Auslosung nur, falls ihr dieses Jahr gemeinsam lost* |
 | **2 · Vorfreude** | bis ca. 17.12. | Anonyme Fragen, anonyme Hinweise, Geschenk-Status, Countdown, Push-Erinnerungen, optionale Teilnehmer-Konten |
 | **3 · Bescherung** | bis 23.12. | Rate-Spiel und große Auflösung auf dem Fernseher, Danke-Wand mit Fotos |
 | **4 · Danach** | zwischen den Jahren / 2027 | Wichtel-Wrapped, KI-Geschenkideen, weitere Enthüllungen (Schneekugel, Glücksrad), weitere Anlässe, mehrere Wichtel pro Person |
@@ -136,9 +142,6 @@ Jede Welle ist für sich nutzbar. Wird es eng, wird eher Welle 3 schlanker, als 
 
 ## 9. Offene Fragen
 
-1. **Welches Gerät** wird der Server? (z. B. Raspberry Pi 4/5, Synology-NAS mit Modell, alter PC). Davon hängt ab, wie die Docker-Images gebaut werden.
-2. **Tailscale:** Hast du schon ein Konto, und läuft es auf dem Gerät?
-3. **Auslosung:** Bis wann wollt ihr spätestens losen, und lost ihr dieses Jahr gemeinsam (vor Ort oder im Call)? Dann gehört die Live-Show in Welle 1.
-4. **Gruppen anlegen:** Nur mit Einladungscode von dir (Empfehlung) oder offen für alle mit dem Link?
-5. **Name der App:** Vorschläge sind *Wichtelwerk*, *Losfee*, *Wichtelzauber* oder *Geheimpost*. Oder hast du eine eigene Idee?
-6. **Größe:** Wie viele Gruppen und Personen ungefähr dieses Jahr? (z. B. Familie 8, Freunde 12)
+1. **Auslosung:** Bis wann wollt ihr spätestens losen, und lost ihr dieses Jahr gemeinsam (vor Ort oder im Call)? Dann gehört die Live-Show in Welle 1.
+2. **Gruppen anlegen:** Nur mit Einladungscode von dir (Empfehlung) oder offen für alle mit dem Link?
+3. **Name der App** (bestimmt auch die Adresse `<name>.vercel.app`): Vorschläge sind *Wichtelwerk*, *Losfee*, *Wichtelzauber* oder *Geheimpost*. Oder hast du eine eigene Idee?
