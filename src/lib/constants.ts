@@ -1,4 +1,4 @@
-import type { RevealStyle, RoundModules, RoundRules } from "./db/schema";
+import type { BringCategory, RevealStyle, RoundModules, RoundRules } from "./db/schema";
 
 export const APP_NAME = "Wichtelwerk";
 
@@ -20,6 +20,7 @@ export const DEFAULT_MODULES: RoundModules = {
   guessing: true,
   thanksWall: true,
   wrapped: true,
+  bring: true,
 };
 
 export const MODULE_INFO: Record<keyof RoundModules, { label: string; emoji: string; text: string }> = {
@@ -32,7 +33,20 @@ export const MODULE_INFO: Record<keyof RoundModules, { label: string; emoji: str
   guessing: { label: "Rate-Spiel", emoji: "🕵️", text: "Jeder tippt, wer sein Wichtel war – mit großer Auflösung." },
   thanksWall: { label: "Danke-Wand", emoji: "📸", text: "Fotos und Danke-Nachrichten nach der Bescherung." },
   wrapped: { label: "Wichtel-Wrapped", emoji: "📊", text: "Jahresrückblick mit Statistiken über alle Runden." },
+  bring: { label: "Wer bringt was mit?", emoji: "🥗", text: "Gemeinsame Liste fürs Fest: Essen, Getränke, Spiele." },
 };
+
+export const BRING_CATEGORIES: { id: BringCategory; label: string; emoji: string }[] = [
+  { id: "essen", label: "Essen", emoji: "🍲" },
+  { id: "trinken", label: "Getränke", emoji: "🥤" },
+  { id: "spiele", label: "Spiele & Musik", emoji: "🎲" },
+  { id: "deko", label: "Deko", emoji: "✨" },
+  { id: "sonstiges", label: "Sonstiges", emoji: "📦" },
+];
+
+export function bringCategory(v: unknown): BringCategory {
+  return BRING_CATEGORIES.find((c) => c.id === v)?.id ?? "sonstiges";
+}
 
 export const REVEAL_STYLES: { id: RevealStyle; label: string; emoji: string; text: string }[] = [
   { id: "geschenk", label: "Geschenk auspacken", emoji: "🎁", text: "Schleife ziehen, Deckel fliegt, Name erscheint." },
@@ -56,9 +70,38 @@ export const THEMES: { id: string; label: string; emoji: string }[] = [
 ];
 
 export const AVATARS = [
-  "🎅", "🤶", "🧝", "🦌", "⛄", "🐧", "🐻‍❄️", "🦊", "🐱", "🐶", "🐰", "🦉",
-  "🍪", "🧁", "🎄", "⭐", "🌟", "❄️", "🔔", "🕯️", "🧦", "🎁", "🍫", "☕",
-  "🦄", "🐼", "🐨", "🐸", "🐙", "🦖", "🚀", "🎸",
+  "🎅",
+  "🤶",
+  "🧝",
+  "🦌",
+  "⛄",
+  "🐧",
+  "🐻‍❄️",
+  "🦊",
+  "🐱",
+  "🐶",
+  "🐰",
+  "🦉",
+  "🍪",
+  "🧁",
+  "🎄",
+  "⭐",
+  "🌟",
+  "❄️",
+  "🔔",
+  "🕯️",
+  "🧦",
+  "🎁",
+  "🍫",
+  "☕",
+  "🦄",
+  "🐼",
+  "🐨",
+  "🐸",
+  "🐙",
+  "🦖",
+  "🚀",
+  "🎸",
 ];
 
 export const REACTIONS = ["❤️", "😂", "🤩", "🙏", "🎉"];

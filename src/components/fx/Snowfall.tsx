@@ -59,5 +59,5 @@ export function Snowfall() {
   }, [snow]);
 
   if (!snow) return null;
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-0 h-full w-full" />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-0 h-full w-full print:hidden" />;
 }

@@ -5,8 +5,11 @@ import { notFound, redirect } from "next/navigation";
 import { requireAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
+  adminInvites,
   assignments,
+  bringItems,
   exclusions,
+  groupAdmins,
   groups,
   members,
   roundMembers,
@@ -14,7 +17,7 @@ import {
   type RevealStyle,
   type RoundModules,
 } from "@/lib/db/schema";
-import { DEFAULT_MODULES, REVEAL_STYLES, THEMES, VARIANTS } from "@/lib/constants";
+import { DEFAULT_MODULES, REVEAL_STYLES, THEMES, VARIANTS, bringCategory } from "@/lib/constants";
 import { berlinLocalToDate } from "@/lib/time";
 import { createLiveSession } from "@/lib/live";
 import { pushToMembers } from "@/lib/push";
@@ -29,20 +32,24 @@ import {
   rulesOf,
 } from "@/lib/wichtel";
 import type { FormState } from "@/components/ui/forms";
+import { createAdminInvite, organizerAccess } from "@/lib/orga";
 import { appOrigin } from "@/lib/auth";
 
-
+/** Besitzer oder Mit-Organisator – sonst 404. */
 async function ownerCtx(groupId: string) {
   const account = await requireAccount(`/gruppen/${groupId}`);
-  const [group] = await db
-    .select()
-    .from(groups)
-    .where(and(eq(groups.id, groupId), eq(groups.ownerAccountId, account.id)))
-    .limit(1);
-  if (!group) notFound();
+  const access = await organizerAccess(groupId, account.id);
+  if (!access) notFound();
   const round = await currentRound(groupId);
   if (!round) notFound();
-  return { account, group, round };
+  return { account, group: access.group, role: access.role, round };
+}
+
+/** Nur der Besitzer der Gruppe (Gruppe löschen, Organisator-Team verwalten). */
+async function realOwnerCtx(groupId: string) {
+  const ctx = await ownerCtx(groupId);
+  if (ctx.role !== "owner") throw new Error("Nur der Besitzer der Gruppe darf das.");
+  return ctx;
 }
 
 const done = (groupId: string, ok?: string): FormState => {
@@ -61,12 +68,15 @@ export async function updateGroupAction(groupId: string, _p: FormState, fd: Form
   const name = str(fd, "name").slice(0, 60);
   if (name.length < 2) return { error: "Bitte gib einen Gruppennamen ein." };
   const theme = THEMES.some((t) => t.id === str(fd, "theme")) ? str(fd, "theme") : "weihnachten";
-  await db.update(groups).set({ name, theme, joinOpen: fd.get("joinOpen") === "on" }).where(eq(groups.id, groupId));
+  await db
+    .update(groups)
+    .set({ name, theme, joinOpen: fd.get("joinOpen") === "on" })
+    .where(eq(groups.id, groupId));
   return done(groupId, "Gespeichert.");
 }
 
 export async function deleteGroupAction(groupId: string, _p: FormState, fd: FormData): Promise<FormState> {
-  const { group } = await ownerCtx(groupId);
+  const { group } = await realOwnerCtx(groupId);
   if (str(fd, "confirm") !== group.name) return { error: `Bitte tippe zur Bestätigung genau „${group.name}“ ein.` };
   await db.delete(groups).where(eq(groups.id, groupId));
   redirect("/konto");
@@ -122,7 +132,10 @@ export async function removeMemberAction(groupId: string, memberId: string) {
       .limit(1);
     if (inRound.length) throw new Error("Nach der Auslosung kann niemand mehr entfernt werden.");
   }
-  await db.update(members).set({ removedAt: new Date() }).where(and(eq(members.id, memberId), eq(members.groupId, groupId)));
+  await db
+    .update(members)
+    .set({ removedAt: new Date() })
+    .where(and(eq(members.id, memberId), eq(members.groupId, groupId)));
   await db.delete(roundMembers).where(and(eq(roundMembers.roundId, round.id), eq(roundMembers.memberId, memberId)));
   done(groupId);
 }
@@ -191,7 +204,8 @@ export async function removeExclusionAction(groupId: string, giver: string, rece
 export async function importHistoryAction(groupId: string, _p: FormState, fd: FormData): Promise<FormState> {
   const { round } = await ownerCtx(groupId);
   const year = Number(fd.get("year"));
-  if (!Number.isInteger(year) || year >= round.year || year < 1990) return { error: "Bitte ein Jahr vor der aktuellen Runde wählen." };
+  if (!Number.isInteger(year) || year >= round.year || year < 1990)
+    return { error: "Bitte ein Jahr vor der aktuellen Runde wählen." };
   const groupMemberIds = new Set(
     (await db.select({ id: members.id }).from(members).where(eq(members.groupId, groupId))).map((m) => m.id),
   );
@@ -230,7 +244,9 @@ export async function saveSettingsAction(groupId: string, _p: FormState, fd: For
     return Number.isFinite(n) && n >= 0 && n < 100000 ? n : null;
   };
   const variant = VARIANTS.some((v) => v.id === str(fd, "variant")) ? str(fd, "variant") : "klassisch";
-  const revealStyle = (REVEAL_STYLES.some((s) => s.id === str(fd, "revealStyle")) ? str(fd, "revealStyle") : "geschenk") as RevealStyle;
+  const revealStyle = (
+    REVEAL_STYLES.some((s) => s.id === str(fd, "revealStyle")) ? str(fd, "revealStyle") : "geschenk"
+  ) as RevealStyle;
   const modules = Object.fromEntries(
     (Object.keys(DEFAULT_MODULES) as (keyof RoundModules)[]).map((k) => [k, fd.get(`mod:${k}`) === "on"]),
   ) as RoundModules;
@@ -264,7 +280,9 @@ export async function drawAction(groupId: string, _p: FormState): Promise<FormSt
   const ids = await roundParticipantIds(round.id);
   await pushToMembers(ids, {
     title: `🎁 ${group.name}: Die Lose sind gezogen!`,
-    body: round.revealAt ? "Dein Los öffnet sich bald – schau rein!" : "Öffne jetzt dein Los und finde heraus, wen du beschenkst.",
+    body: round.revealAt
+      ? "Dein Los öffnet sich bald – schau rein!"
+      : "Öffne jetzt dein Los und finde heraus, wen du beschenkst.",
     tag: `draw-${round.id}`,
   });
   return done(groupId, "Ausgelost! 🎉");
@@ -364,7 +382,69 @@ export async function newRoundAction(groupId: string, _p: FormState, fd: FormDat
 /** Link eines Mitglieds für den Organisator (z. B. zum erneuten Teilen) */
 export async function memberLinkFor(groupId: string, memberId: string): Promise<string | null> {
   await ownerCtx(groupId);
-  const [m] = await db.select().from(members).where(and(eq(members.id, memberId), eq(members.groupId, groupId)));
+  const [m] = await db
+    .select()
+    .from(members)
+    .where(and(eq(members.id, memberId), eq(members.groupId, groupId)));
   if (!m) return null;
   return `${await appOrigin()}/m/${memberToken(m)}`;
+}
+
+// ------------------------------------------------------------------ Organisator-Team
+export type InviteState = { error?: string; link?: string; t?: number } | null;
+
+export async function createAdminInviteAction(groupId: string): Promise<InviteState> {
+  await realOwnerCtx(groupId);
+  const token = await createAdminInvite(groupId);
+  return { link: `${await appOrigin()}/orga/${token}`, t: Date.now() };
+}
+
+export async function removeAdminAction(groupId: string, accountId: string) {
+  await realOwnerCtx(groupId);
+  await db.delete(groupAdmins).where(and(eq(groupAdmins.groupId, groupId), eq(groupAdmins.accountId, accountId)));
+  revalidatePath(`/gruppen/${groupId}`);
+}
+
+/** Offene Einladungslinks ungültig machen. */
+export async function revokeAdminInvitesAction(groupId: string) {
+  await realOwnerCtx(groupId);
+  await db
+    .update(adminInvites)
+    .set({ expiresAt: new Date() })
+    .where(and(eq(adminInvites.groupId, groupId), isNull(adminInvites.usedAt)));
+  revalidatePath(`/gruppen/${groupId}`);
+}
+
+export async function leaveOrgaAction(groupId: string) {
+  const { account, role } = await ownerCtx(groupId);
+  if (role === "owner") return;
+  await db.delete(groupAdmins).where(and(eq(groupAdmins.groupId, groupId), eq(groupAdmins.accountId, account.id)));
+  redirect("/konto");
+}
+
+// ------------------------------------------------------------------ Wer bringt was mit?
+export async function addBringItemAdminAction(groupId: string, _p: FormState, fd: FormData): Promise<FormState> {
+  const { round } = await ownerCtx(groupId);
+  const title = str(fd, "title").slice(0, 80);
+  if (!title) return { error: "Was wird gebraucht?" };
+  const count = await db.$count(bringItems, eq(bringItems.roundId, round.id));
+  if (count >= 150) return { error: "Die Liste ist schon sehr lang 😉" };
+  let memberId: string | null = str(fd, "member") || null;
+  if (memberId) {
+    const [m] = await db
+      .select({ id: members.id })
+      .from(members)
+      .where(and(eq(members.id, memberId), eq(members.groupId, groupId), isNull(members.removedAt)));
+    memberId = m?.id ?? null;
+  }
+  await db
+    .insert(bringItems)
+    .values({ roundId: round.id, title, category: bringCategory(fd.get("category")), memberId, createdBy: null });
+  return done(groupId, "Eingetragen.");
+}
+
+export async function deleteBringItemAdminAction(groupId: string, itemId: string) {
+  const { round } = await ownerCtx(groupId);
+  await db.delete(bringItems).where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id)));
+  done(groupId);
 }

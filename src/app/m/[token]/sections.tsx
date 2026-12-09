@@ -1,13 +1,17 @@
 import Link from "next/link";
-import type { Group, Member, MemberProfile, Round, RoundModules, RoundRules, Wish } from "@/lib/db/schema";
-import { REACTIONS, budgetText } from "@/lib/constants";
+import type { BringItem, Group, Member, MemberProfile, Round, RoundModules, RoundRules, Wish } from "@/lib/db/schema";
+import { BRING_CATEGORIES, REACTIONS, budgetText } from "@/lib/constants";
 import { formatDateTime, formatShort, nowMs } from "@/lib/time";
 import { ActionForm, Field, SubmitButton } from "@/components/ui/forms";
 import { AvatarPicker } from "@/components/ui/AvatarPicker";
 import { ConfirmSubmit } from "@/components/ui/ConfirmSubmit";
 import { Countdown } from "@/components/ui/Countdown";
 import {
+  addBringAction,
   addWardAction,
+  claimBringAction,
+  deleteBringAction,
+  unclaimBringAction,
   answerAction,
   askAction,
   deleteThanksAction,
@@ -20,7 +24,7 @@ import {
   saveWishAction,
   thanksAction,
 } from "./actions";
-import { MarkPostRead, PhotoInput, ReplayReveal, RevealStage } from "./client";
+import { MarkPostRead, PhotoInput, PreviewImage, ReplayReveal, RevealStage } from "./client";
 
 type Person = { id: string; name: string; avatar: string };
 type Msg = { id: string; kind: string; body: string; parentId: string | null; createdAt: Date; readAt: Date | null };
@@ -47,7 +51,11 @@ export type MemberCtx = {
   receiving: { id: string; messages: Msg[] }[];
   myWishes: Wish[];
   myGuesses: string[];
-  resolved: { pairs: { giverId: string; receiverId: string }[]; leaderboard: { id: string; points: number }[]; undercover: string[] } | null;
+  resolved: {
+    pairs: { giverId: string; receiverId: string }[];
+    leaderboard: { id: string; points: number }[];
+    undercover: string[];
+  } | null;
   thanks: {
     id: string;
     memberId: string;
@@ -61,11 +69,64 @@ export type MemberCtx = {
   showThanks: boolean;
   wards: { id: string; name: string; avatar: string; url: string }[];
   isParticipant: boolean;
+  bring: BringItem[];
 };
 
 const PRIO = { 1: "⭐⭐⭐ Herzenswunsch", 2: "⭐⭐ Würde mich freuen", 3: "⭐ Kleine Idee" } as Record<number, string>;
 
-function Card({ id, title, children, className }: { id?: string; title: React.ReactNode; children: React.ReactNode; className?: string }) {
+/** Link zum Wunsch – mit Vorschau (Bild, Titel, Preis), wenn der Shop sie hergibt. */
+function WishLink({ w }: { w: Wish }) {
+  if (!w.url) return null;
+  if (!w.previewTitle && !w.previewImage) {
+    return (
+      <a
+        href={w.url}
+        target="_blank"
+        rel="noopener noreferrer nofollow"
+        className="text-sm font-bold text-secondary-dark underline"
+      >
+        Link ansehen ↗
+      </a>
+    );
+  }
+  return (
+    <a
+      href={w.url}
+      target="_blank"
+      rel="noopener noreferrer nofollow"
+      className="mt-2 flex items-center gap-3 rounded-xl border border-ink/10 bg-paper p-2 transition hover:bg-paper-2"
+    >
+      {w.previewImage && <PreviewImage src={w.previewImage} />}
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-sm font-semibold">{w.previewTitle ?? w.title}</span>
+        <span className="block text-xs text-ink-soft">
+          {w.previewSite}
+          {w.previewPrice && (
+            <>
+              {w.previewSite && " · "}
+              <b className="text-ink">{w.previewPrice}</b>
+            </>
+          )}
+        </span>
+      </span>
+      <span aria-hidden className="font-bold text-secondary-dark">
+        ↗
+      </span>
+    </a>
+  );
+}
+
+function Card({
+  id,
+  title,
+  children,
+  className,
+}: {
+  id?: string;
+  title: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
     <section id={id} className={`card scroll-mt-4 space-y-4 ${className ?? ""}`}>
       <h2 className="font-display text-2xl font-bold">{title}</h2>
@@ -104,7 +165,9 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
     if (round.revealAt && round.revealAt.getTime() > nowMs()) {
       return (
         <Card id="wichtel" title="🎲 Dein Los">
-          <p className="text-center text-ink-soft">Dein Los ist schon gezogen – es öffnet sich am {formatDateTime(round.revealAt)}.</p>
+          <p className="text-center text-ink-soft">
+            Dein Los ist schon gezogen – es öffnet sich am {formatDateTime(round.revealAt)}.
+          </p>
           <Countdown target={round.revealAt.toISOString()} label="bis dein Los sich öffnet" />
         </Card>
       );
@@ -181,10 +244,19 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
               {modules.questions && (
                 <div className="space-y-3 rounded-2xl bg-white/70 p-4">
                   <h3 className="font-display text-xl font-bold">💬 Anonym nachfragen</h3>
-                  <p className="text-sm text-ink-soft">{g.receiver.name} sieht nur „Dein Wichtel fragt“ – nicht, dass du es bist.</p>
+                  <p className="text-sm text-ink-soft">
+                    {g.receiver.name} sieht nur „Dein Wichtel fragt“ – nicht, dass du es bist.
+                  </p>
                   <Thread messages={g.messages} viewer="giver" />
                   <ActionForm action={askAction.bind(null, token, g.id)} resetOnSuccess className="space-y-2">
-                    <textarea name="body" required maxLength={500} rows={2} className="input" placeholder="z. B. Lieber Tee oder Kaffee?" />
+                    <textarea
+                      name="body"
+                      required
+                      maxLength={500}
+                      rows={2}
+                      className="input"
+                      placeholder="z. B. Lieber Tee oder Kaffee?"
+                    />
                     <SubmitButton className="btn-secondary btn-sm">Frage senden</SubmitButton>
                   </ActionForm>
                 </div>
@@ -192,7 +264,9 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
               {modules.hints && (
                 <div className="space-y-3 rounded-2xl bg-white/70 p-4">
                   <h3 className="font-display text-xl font-bold">🔍 Rätsel-Hinweis geben</h3>
-                  <p className="text-sm text-ink-soft">Streu kleine Tipps über dich – {g.receiver.name} soll beim Rate-Spiel ja eine Chance haben 😉</p>
+                  <p className="text-sm text-ink-soft">
+                    Streu kleine Tipps über dich – {g.receiver.name} soll beim Rate-Spiel ja eine Chance haben 😉
+                  </p>
                   <ul className="space-y-1">
                     {g.messages
                       .filter((m) => m.kind === "hinweis")
@@ -203,7 +277,13 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
                       ))}
                   </ul>
                   <ActionForm action={hintAction.bind(null, token, g.id)} resetOnSuccess className="space-y-2">
-                    <input name="body" required maxLength={300} className="input" placeholder="z. B. Ich trinke meinen Kaffee schwarz." />
+                    <input
+                      name="body"
+                      required
+                      maxLength={300}
+                      className="input"
+                      placeholder="z. B. Ich trinke meinen Kaffee schwarz."
+                    />
                     <SubmitButton className="btn-secondary btn-sm">Hinweis senden</SubmitButton>
                   </ActionForm>
                 </div>
@@ -213,7 +293,8 @@ export function GivingSection({ ctx, liveDrawActive }: { ctx: MemberCtx; liveDra
         </section>
       ))}
       <p className="text-center text-xs text-on-dark/70">
-        🔒 Dein Los wurde zum ersten Mal am {formatShort(firstOpened)} Uhr geöffnet. Warst das nicht du? Sag dem Organisator Bescheid.
+        🔒 Dein Los wurde zum ersten Mal am {formatShort(firstOpened)} Uhr geöffnet. Warst das nicht du? Sag dem Organisator
+        Bescheid.
       </p>
     </div>
   );
@@ -232,7 +313,11 @@ function ReceiverWishes({ wishes, profile, name }: { wishes: Wish[]; profile: Me
   return (
     <div className="space-y-3">
       <h3 className="font-display text-xl font-bold">🎁 {name}s Wunschliste</h3>
-      {profile.surpriseMe && <p className="rounded-xl bg-accent/30 px-3 py-2 font-semibold">🎉 „Überrasch mich!“ – {name} freut sich auch über Überraschungen.</p>}
+      {profile.surpriseMe && (
+        <p className="rounded-xl bg-accent/30 px-3 py-2 font-semibold">
+          🎉 „Überrasch mich!“ – {name} freut sich auch über Überraschungen.
+        </p>
+      )}
       {wishes.length === 0 && filled.length === 0 && (
         <p className="text-ink-soft">Noch keine Wünsche eingetragen. Frag doch anonym nach!</p>
       )}
@@ -244,14 +329,8 @@ function ReceiverWishes({ wishes, profile, name }: { wishes: Wish[]; profile: Me
               <span className="text-xs text-ink-soft">{PRIO[w.priority]}</span>
             </div>
             {w.note && <p className="text-sm text-ink-soft">{w.note}</p>}
-            <div className="mt-1 flex flex-wrap gap-3 text-sm">
-              {w.price !== null && <span>💶 ca. {w.price} €</span>}
-              {w.url && (
-                <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="font-bold text-secondary-dark underline">
-                  Link ansehen ↗
-                </a>
-              )}
-            </div>
+            {w.price !== null && <p className="mt-1 text-sm">💶 ca. {w.price} €</p>}
+            <WishLink w={w} />
           </li>
         ))}
       </ul>
@@ -297,7 +376,9 @@ function Thread({ messages, viewer }: { messages: Msg[]; viewer: "giver" | "rece
 // ================================================================== Post an mich
 export function PostSection({ ctx }: { ctx: MemberCtx }) {
   const { token, modules } = ctx;
-  const all = ctx.receiving.flatMap((r, i) => r.messages.map((m) => ({ ...m, from: ctx.receiving.length > 1 ? `Wichtel ${i + 1}` : "Dein Wichtel" })));
+  const all = ctx.receiving.flatMap((r, i) =>
+    r.messages.map((m) => ({ ...m, from: ctx.receiving.length > 1 ? `Wichtel ${i + 1}` : "Dein Wichtel" })),
+  );
   const questions = all.filter((m) => m.kind === "frage");
   const hints = all.filter((m) => m.kind === "hinweis");
   const answers = all.filter((m) => m.kind === "antwort");
@@ -306,7 +387,9 @@ export function PostSection({ ctx }: { ctx: MemberCtx }) {
     <Card id="post" title={<>📬 Post von deinem Wichtel {unread && <span className="chip !bg-primary !text-white">neu</span>}</>}>
       {unread && <MarkPostRead token={token} />}
       {questions.length === 0 && hints.length === 0 && (
-        <p className="text-ink-soft">Noch still im Briefkasten. Dein Wichtel kann dir anonym Fragen stellen und Hinweise schicken.</p>
+        <p className="text-ink-soft">
+          Noch still im Briefkasten. Dein Wichtel kann dir anonym Fragen stellen und Hinweise schicken.
+        </p>
       )}
       {modules.questions && questions.length > 0 && (
         <div className="space-y-3">
@@ -320,7 +403,13 @@ export function PostSection({ ctx }: { ctx: MemberCtx }) {
                 </p>
                 {a && <p className="rounded-xl bg-paper-2 px-3 py-2 text-sm">Deine Antwort: {a.body}</p>}
                 <ActionForm action={answerAction.bind(null, token, q.id)} className="flex gap-2">
-                  <input name="body" required maxLength={500} className="input" placeholder={a ? "Antwort ändern …" : "Deine Antwort …"} />
+                  <input
+                    name="body"
+                    required
+                    maxLength={500}
+                    className="input"
+                    placeholder={a ? "Antwort ändern …" : "Deine Antwort …"}
+                  />
                   <SubmitButton className="btn-secondary btn-sm">Senden</SubmitButton>
                 </ActionForm>
               </div>
@@ -352,7 +441,8 @@ export function GuessSection({ ctx }: { ctx: MemberCtx }) {
   return (
     <Card id="raten" title="🕵️ Wer ist dein Wichtel?">
       <p className="text-ink-soft">
-        Tipp ab, wen du verdächtigst! Bei der Auflösung wird verraten, ob du richtig lagst. {n === 2 && "Du hast zwei Wichtel – also zwei Tipps."}
+        Tipp ab, wen du verdächtigst! Bei der Auflösung wird verraten, ob du richtig lagst.{" "}
+        {n === 2 && "Du hast zwei Wichtel – also zwei Tipps."}
       </p>
       {current.length > 0 && (
         <p className="rounded-xl bg-paper-2 px-3 py-2">
@@ -389,16 +479,21 @@ export function ResolvedSection({ ctx }: { ctx: MemberCtx }) {
       {myGivers.length > 0 && (
         <div className="rounded-2xl bg-paper-2 p-4 text-center">
           <p className="text-sm font-bold uppercase tracking-wider text-ink-soft">Dein Wichtel war</p>
-          <p className="font-display text-4xl font-bold text-primary">{myGivers.map((g) => `${p(g).avatar} ${p(g).name}`).join(" & ")}</p>
+          <p className="font-display text-4xl font-bold text-primary">
+            {myGivers.map((g) => `${p(g).avatar} ${p(g).name}`).join(" & ")}
+          </p>
           {ctx.modules.guessing && ctx.myGuesses.length > 0 && (
-            <p className="mt-1 font-semibold">{correct > 0 ? "🕵️ Du hast richtig getippt – Meisterdetektiv!" : "😅 Dein Tipp lag daneben."}</p>
+            <p className="mt-1 font-semibold">
+              {correct > 0 ? "🕵️ Du hast richtig getippt – Meisterdetektiv!" : "😅 Dein Tipp lag daneben."}
+            </p>
           )}
         </div>
       )}
       <ul className="grid gap-2 sm:grid-cols-2">
         {r.pairs.map((x) => (
           <li key={`${x.giverId}>${x.receiverId}`} className="rounded-xl bg-white px-3 py-2">
-            {p(x.giverId).avatar} {p(x.giverId).name} <span className="text-ink-soft">→</span> {p(x.receiverId).avatar} {p(x.receiverId).name}
+            {p(x.giverId).avatar} {p(x.giverId).name} <span className="text-ink-soft">→</span> {p(x.receiverId).avatar}{" "}
+            {p(x.receiverId).name}
           </li>
         ))}
       </ul>
@@ -441,14 +536,14 @@ export function WishlistSection({ ctx }: { ctx: MemberCtx }) {
       <ul className="space-y-2">
         {ctx.myWishes.map((w) => (
           <li key={w.id} className="flex items-start justify-between gap-3 rounded-2xl bg-white p-3 shadow-sm">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="font-bold">{w.title}</div>
               <div className="text-xs text-ink-soft">
                 {PRIO[w.priority]}
                 {w.price !== null && ` · ca. ${w.price} €`}
-                {w.url && " · mit Link"}
               </div>
               {w.note && <div className="text-sm text-ink-soft">{w.note}</div>}
+              <WishLink w={w} />
             </div>
             <form action={deleteWishAction.bind(null, token, w.id)}>
               <button className="btn btn-ghost btn-sm" aria-label={`${w.title} löschen`}>
@@ -464,7 +559,7 @@ export function WishlistSection({ ctx }: { ctx: MemberCtx }) {
           <input name="title" required maxLength={140} className="input" placeholder="z. B. Ein gutes Buch über Vulkane" />
         </Field>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Link (optional)" className="sm:col-span-2">
+          <Field label="Link (optional)" hint="Bild, Titel und Preis holen wir automatisch" className="sm:col-span-2">
             <input name="url" maxLength={600} className="input" placeholder="https://…" inputMode="url" />
           </Field>
           <Field label="Preis ca. (€)">
@@ -491,26 +586,57 @@ export function WishlistSection({ ctx }: { ctx: MemberCtx }) {
         <ActionForm action={saveProfileAction.bind(null, token)} className="mt-3 space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Hobbys">
-              <input name="hobbies" defaultValue={profile.hobbies ?? ""} maxLength={300} className="input" placeholder="Wandern, Backen, Brettspiele" />
+              <input
+                name="hobbies"
+                defaultValue={profile.hobbies ?? ""}
+                maxLength={300}
+                className="input"
+                placeholder="Wandern, Backen, Brettspiele"
+              />
             </Field>
             <Field label="Ich liebe …">
-              <input name="loves" defaultValue={profile.loves ?? ""} maxLength={300} className="input" placeholder="Schokolade, Krimis, Pflanzen" />
+              <input
+                name="loves"
+                defaultValue={profile.loves ?? ""}
+                maxLength={300}
+                className="input"
+                placeholder="Schokolade, Krimis, Pflanzen"
+              />
             </Field>
             <Field label="Lieblingsfarben">
               <input name="colors" defaultValue={profile.colors ?? ""} maxLength={200} className="input" />
             </Field>
             <Field label="Größen">
-              <input name="sizes" defaultValue={profile.sizes ?? ""} maxLength={200} className="input" placeholder="T-Shirt M, Schuhe 42" />
+              <input
+                name="sizes"
+                defaultValue={profile.sizes ?? ""}
+                maxLength={200}
+                className="input"
+                placeholder="T-Shirt M, Schuhe 42"
+              />
             </Field>
             <Field label="Bitte nicht">
-              <input name="nogos" defaultValue={profile.nogos ?? ""} maxLength={300} className="input" placeholder="Duftkerzen, Socken" />
+              <input
+                name="nogos"
+                defaultValue={profile.nogos ?? ""}
+                maxLength={300}
+                className="input"
+                placeholder="Duftkerzen, Socken"
+              />
             </Field>
             <Field label="Allergien / Unverträglichkeiten">
-              <input name="allergies" defaultValue={profile.allergies ?? ""} maxLength={200} className="input" placeholder="Nüsse" />
+              <input
+                name="allergies"
+                defaultValue={profile.allergies ?? ""}
+                maxLength={200}
+                className="input"
+                placeholder="Nüsse"
+              />
             </Field>
           </div>
           <label className="flex items-center gap-2 font-semibold">
-            <input type="checkbox" name="surpriseMe" defaultChecked={profile.surpriseMe} className="toggle" /> Überrasch mich gern!
+            <input type="checkbox" name="surpriseMe" defaultChecked={profile.surpriseMe} className="toggle" /> Überrasch mich
+            gern!
           </label>
           <div>
             <span className="label">Mein Avatar</span>
@@ -529,7 +655,13 @@ export function ThanksSection({ ctx }: { ctx: MemberCtx }) {
   return (
     <Card id="danke" title="📸 Danke-Wand">
       <ActionForm action={thanksAction.bind(null, token)} resetOnSuccess className="space-y-3 rounded-2xl bg-white/70 p-4">
-        <textarea name="body" maxLength={600} rows={2} className="input" placeholder="Danke, lieber Wichtel! Die Socken sind perfekt 🧦" />
+        <textarea
+          name="body"
+          maxLength={600}
+          rows={2}
+          className="input"
+          placeholder="Danke, lieber Wichtel! Die Socken sind perfekt 🧦"
+        />
         <PhotoInput />
         <SubmitButton className="btn-primary">Posten</SubmitButton>
       </ActionForm>
@@ -588,7 +720,9 @@ export function WardsSection({ ctx }: { ctx: MemberCtx }) {
   if (!ctx.wards.length && !planning) return null;
   return (
     <Card title="🧸 Betreute Wichtel">
-      <p className="text-sm text-ink-soft">Für Kinder oder alle ohne Handy: Du verwaltest ihre Wunschliste und öffnest gemeinsam ihr Los.</p>
+      <p className="text-sm text-ink-soft">
+        Für Kinder oder alle ohne Handy: Du verwaltest ihre Wunschliste und öffnest gemeinsam ihr Los.
+      </p>
       {ctx.wards.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {ctx.wards.map((w) => (
@@ -607,6 +741,113 @@ export function WardsSection({ ctx }: { ctx: MemberCtx }) {
           <SubmitButton className="btn-secondary btn-sm">Anmelden</SubmitButton>
         </ActionForm>
       )}
+    </Card>
+  );
+}
+
+// ================================================================== Wer bringt was mit?
+export function BringSection({ ctx }: { ctx: MemberCtx }) {
+  const { token, member, round } = ctx;
+  const items = ctx.bring;
+  const wanted = items.filter((i) => !i.memberId);
+  return (
+    <Card id="mitbringen" title="🥗 Wer bringt was mit?">
+      <p className="text-sm text-ink-soft">
+        {round.eventAt
+          ? `Fürs Fest am ${formatDateTime(round.eventAt)}${round.eventPlace ? ` (${round.eventPlace})` : ""}`
+          : "Fürs gemeinsame Fest"}{" "}
+        – damit nicht alle Kartoffelsalat mitbringen.
+      </p>
+      {wanted.length > 0 && (
+        <p className="rounded-xl bg-accent/30 px-3 py-2 text-sm font-semibold">
+          🙋 Noch gesucht: {wanted.map((i) => i.title).join(", ")}
+        </p>
+      )}
+      {items.length === 0 ? (
+        <p className="text-ink-soft">Noch nichts eingetragen – mach den Anfang!</p>
+      ) : (
+        <div className="space-y-3">
+          {BRING_CATEGORIES.map((c) => {
+            const list = items.filter((i) => i.category === c.id);
+            if (!list.length) return null;
+            return (
+              <div key={c.id}>
+                <h3 className="mb-1 text-xs font-bold uppercase tracking-wide text-ink-soft">
+                  {c.emoji} {c.label}
+                </h3>
+                <ul className="space-y-1.5">
+                  {list.map((i) => {
+                    const who = i.memberId ? ctx.people.get(i.memberId) : null;
+                    const iBring = i.memberId === member.id;
+                    const iCreated = i.createdBy === member.id;
+                    return (
+                      <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 shadow-sm">
+                        <span className="min-w-[9rem] flex-1 font-semibold break-words">{i.title}</span>
+                        {who ? (
+                          <span className="chip">
+                            {who.avatar} {iBring ? "du" : who.name}
+                          </span>
+                        ) : (
+                          <span className="chip">🙋 gesucht</span>
+                        )}
+                        {!i.memberId && (
+                          <form action={claimBringAction.bind(null, token, i.id)}>
+                            <button className="btn btn-secondary btn-sm">Bring ich mit!</button>
+                          </form>
+                        )}
+                        {iBring && !iCreated && (
+                          <form action={unclaimBringAction.bind(null, token, i.id)}>
+                            <button className="btn btn-ghost btn-sm">Doch nicht</button>
+                          </form>
+                        )}
+                        {iCreated && (!i.memberId || iBring) && (
+                          <form action={deleteBringAction.bind(null, token, i.id)}>
+                            <button className="btn btn-ghost btn-sm" aria-label={`${i.title} löschen`}>
+                              🗑️
+                            </button>
+                          </form>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <ActionForm action={addBringAction.bind(null, token)} resetOnSuccess className="space-y-3 rounded-2xl bg-white/70 p-4">
+        <h3 className="font-bold">➕ Eintragen</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Was?" className="sm:col-span-2">
+            <input
+              name="title"
+              required
+              maxLength={80}
+              className="input"
+              placeholder="z. B. Kartoffelsalat, Glühwein, Gesellschaftsspiel"
+            />
+          </Field>
+          <Field label="Kategorie">
+            <select name="category" className="input" defaultValue="essen">
+              {BRING_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.emoji} {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold">
+          <label className="flex items-center gap-2">
+            <input type="radio" name="who" value="ich" defaultChecked /> Bring ich mit
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="radio" name="who" value="gesucht" /> Wird noch gesucht
+          </label>
+        </div>
+        <SubmitButton className="btn-primary">Eintragen</SubmitButton>
+      </ActionForm>
     </Card>
   );
 }

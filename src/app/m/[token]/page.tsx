@@ -7,6 +7,7 @@ import { appOrigin, clientIp, getAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   assignments,
+  bringItems,
   groupEvents,
   guesses,
   members,
@@ -19,6 +20,7 @@ import {
 import { activeLive, guessScores, hadLive } from "@/lib/live";
 import { rateLimit } from "@/lib/ratelimit";
 import { budgetText, VARIANTS } from "@/lib/constants";
+import { bescherungEvent, googleCalendarUrl } from "@/lib/ics";
 import { formatDateTime, formatShort, nowMs } from "@/lib/time";
 import {
   currentRound,
@@ -43,6 +45,7 @@ import {
   ThanksSection,
   WardsSection,
   WishlistSection,
+  BringSection,
   type MemberCtx,
 } from "./sections";
 
@@ -195,6 +198,13 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
   const origin = await appOrigin();
   const myUrl = `${origin}/m/${token}`;
 
+  // Mitbring-Liste: bis einen Tag nach dem Fest
+  const showBring =
+    modules.bring && round.status !== "archiviert" && (!round.eventAt || round.eventAt.getTime() > nowMs() - 86_400_000);
+  const bring = showBring
+    ? await db.select().from(bringItems).where(eq(bringItems.roundId, round.id)).orderBy(asc(bringItems.createdAt))
+    : [];
+
   const ctx: MemberCtx = {
     token,
     member,
@@ -222,6 +232,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
     showThanks,
     wards: wards.map((w) => ({ id: w.id, name: w.name, avatar: w.avatar, url: `/m/${memberToken(w)}` })),
     isParticipant: participantIds.includes(member.id),
+    bring,
   };
 
   const variant = VARIANTS.find((v) => v.id === round.variant);
@@ -250,6 +261,28 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
           {round.eventAt && <span className="chip">🗓️ {formatDateTime(round.eventAt)}</span>}
           {round.eventPlace && <span className="chip">📍 {round.eventPlace}</span>}
         </div>
+        {round.eventAt && round.eventAt.getTime() > nowMs() && (
+          <div className="mt-3 flex flex-wrap justify-center gap-2 text-sm">
+            <a href={`/m/${token}/kalender.ics`} className="btn btn-ghost-dark btn-sm">
+              📅 In den Kalender
+            </a>
+            <a
+              href={googleCalendarUrl(
+                bescherungEvent(group, {
+                  ...round,
+                  eventAt: round.eventAt,
+                  budget,
+                  variant: variant?.label ?? null,
+                }),
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn btn-ghost-dark btn-sm"
+            >
+              Google Kalender
+            </a>
+          </div>
+        )}
         {modules.countdown && round.eventAt && round.eventAt.getTime() > nowMs() && (
           <div className="mt-5">
             <Countdown target={round.eventAt.toISOString()} label="bis zur Bescherung" />
@@ -285,6 +318,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
       {ctx.isParticipant && modules.guessing && round.status === "gezogen" && <GuessSection ctx={ctx} />}
       {resolved && <ResolvedSection ctx={ctx} />}
       {modules.wishlist && <WishlistSection ctx={ctx} />}
+      {showBring && <BringSection ctx={ctx} />}
       {showThanks && <ThanksSection ctx={ctx} />}
 
       <section className="card space-y-3">

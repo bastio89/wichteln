@@ -1,21 +1,47 @@
 import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { assignments, type Group, type Member, type Round, type RoundModules, type RoundRules } from "@/lib/db/schema";
-import { DEFAULT_MODULES, MODULE_INFO, REVEAL_STYLES, THEMES, VARIANTS, budgetText, freeAvatar } from "@/lib/constants";
+import {
+  assignments,
+  type BringItem,
+  type Group,
+  type Member,
+  type Round,
+  type RoundModules,
+  type RoundRules,
+} from "@/lib/db/schema";
+import {
+  BRING_CATEGORIES,
+  DEFAULT_MODULES,
+  MODULE_INFO,
+  REVEAL_STYLES,
+  THEMES,
+  VARIANTS,
+  budgetText,
+  freeAvatar,
+} from "@/lib/constants";
 import { dateToBerlinLocal, formatDateTime, formatShort } from "@/lib/time";
 import { guessScores } from "@/lib/live";
 import { ActionForm, Field, SubmitButton, ToggleRow } from "@/components/ui/forms";
 import { ConfirmSubmit } from "@/components/ui/ConfirmSubmit";
 import { CopyButton, ShareButtons } from "@/components/ui/Share";
 import { AvatarPicker } from "@/components/ui/AvatarPicker";
+import type { OrgaRole } from "@/lib/orga";
+import { whatsappUrl } from "@/lib/whatsapp";
+import { qrDataUrl } from "@/lib/qr";
+import { InviteAdmin } from "./InviteAdmin";
 import {
+  addBringItemAdminAction,
   addExclusionAction,
+  deleteBringItemAdminAction,
   addMemberAction,
   breakSealAction,
   deleteGroupAction,
   deleteHistoryAction,
   drawAction,
+  leaveOrgaAction,
+  removeAdminAction,
+  revokeAdminInvitesAction,
   importHistoryAction,
   newRoundAction,
   redrawAction,
@@ -51,7 +77,13 @@ export type AdminCtx = {
   check: { ok: true; count: number } | { ok: false; message: string } | null;
   guessedCount: number;
   myMember: Member | null;
+  role: OrgaRole;
+  team: { owner: TeamPerson | null; admins: (TeamPerson & { since: Date })[] };
+  accountId: string;
+  bring: BringItem[];
 };
+
+type TeamPerson = { id: string; displayName: string; username: string };
 
 const STEPS = [
   { id: "einladen", label: "Einladen" },
@@ -79,10 +111,14 @@ function nameOf(ctx: AdminCtx, id: string) {
 }
 
 // ================================================================== Übersicht
-export function OverviewTab({ ctx }: { ctx: AdminCtx }) {
+export async function OverviewTab({ ctx }: { ctx: AdminCtx }) {
   const { round, group } = ctx;
+  const joinQr = round.status === "planung" && group.joinOpen ? await qrDataUrl(ctx.joinUrl) : null;
   const participants = ctx.members.filter((m) => ctx.participantIds.has(m.id));
-  const statusIndex = Math.max(1, STEPS.findIndex((s) => s.id === round.status));
+  const statusIndex = Math.max(
+    1,
+    STEPS.findIndex((s) => s.id === round.status),
+  );
   const opened = ctx.assignments.filter((a) => a.revealedAt).length;
   const bought = ctx.assignments.filter((a) => a.giftStatus !== "offen").length;
   const withWishes = participants.filter((m) => (ctx.wishCounts.get(m.id) ?? 0) > 0).length;
@@ -108,7 +144,11 @@ export function OverviewTab({ ctx }: { ctx: AdminCtx }) {
             <li key={s.id} className="flex items-center gap-1">
               <span
                 className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap ${
-                  i < statusIndex ? "bg-secondary text-white" : i === statusIndex ? "bg-accent text-ink" : "bg-ink/5 text-ink-soft"
+                  i < statusIndex
+                    ? "bg-secondary text-white"
+                    : i === statusIndex
+                      ? "bg-accent text-ink"
+                      : "bg-ink/5 text-ink-soft"
                 }`}
               >
                 {i < statusIndex ? "✓" : i + 1} {s.label}
@@ -141,13 +181,28 @@ export function OverviewTab({ ctx }: { ctx: AdminCtx }) {
       {round.status === "planung" && (
         <Section title="💌 Einladen">
           <p className="text-ink-soft">
-            Teile diesen Link in eurer WhatsApp-Gruppe. Jeder trägt sich selbst ein und bekommt sofort seinen eigenen, geheimen Link –
-            den kennst nicht mal du.
+            Teile diesen Link in eurer WhatsApp-Gruppe. Jeder trägt sich selbst ein und bekommt sofort seinen eigenen, geheimen
+            Link – den kennst nicht mal du.
           </p>
           {group.joinOpen ? (
             <>
               <div className="break-all rounded-xl bg-white px-3 py-2 font-mono text-sm">{ctx.joinUrl}</div>
               <ShareButtons text={`Wir wichteln! 🎄 Trag dich hier für „${group.name}“ ein:`} url={ctx.joinUrl} />
+              {joinQr && (
+                <div className="flex flex-wrap items-center gap-4 rounded-2xl bg-white p-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={joinQr} alt="QR-Code zum Eintragen" className="h-28 w-28" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="text-sm text-ink-soft">
+                      Alle sitzen zusammen? Zeig den QR-Code groß auf dem Fernseher oder Laptop – jeder scannt ihn mit dem Handy
+                      und trägt sich selbst ein.
+                    </p>
+                    <a href={`/gruppen/${group.id}/qr`} target="_blank" className="btn btn-secondary btn-sm">
+                      📺 QR-Code groß zeigen
+                    </a>
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <p className="rounded-xl bg-white px-3 py-2 text-sm">Selbst eintragen ist gerade ausgeschaltet (Einstellungen).</p>
@@ -160,8 +215,12 @@ export function OverviewTab({ ctx }: { ctx: AdminCtx }) {
         <Stat label="Waren schon da" value={`${seen}/${participants.length}`} emoji="👀" />
         {ctx.modules.wishlist && <Stat label="Wunschlisten" value={`${withWishes}/${participants.length}`} emoji="🎁" />}
         {round.status !== "planung" && <Stat label="Lose geöffnet" value={`${opened}/${total}`} emoji="✉️" />}
-        {round.status !== "planung" && ctx.modules.giftStatus && <Stat label="Geschenke besorgt" value={`${bought}/${total}`} emoji="✅" />}
-        {round.status !== "planung" && ctx.modules.guessing && <Stat label="Haben getippt" value={`${ctx.guessedCount}/${participants.length}`} emoji="🕵️" />}
+        {round.status !== "planung" && ctx.modules.giftStatus && (
+          <Stat label="Geschenke besorgt" value={`${bought}/${total}`} emoji="✅" />
+        )}
+        {round.status !== "planung" && ctx.modules.guessing && (
+          <Stat label="Haben getippt" value={`${ctx.guessedCount}/${participants.length}`} emoji="🕵️" />
+        )}
       </section>
 
       <Section title="🗓️ Eckdaten">
@@ -177,7 +236,71 @@ export function OverviewTab({ ctx }: { ctx: AdminCtx }) {
           Ändern
         </Link>
       </Section>
+
+      {ctx.modules.bring && round.status !== "archiviert" && <BringAdmin ctx={ctx} />}
     </div>
+  );
+}
+
+function BringAdmin({ ctx }: { ctx: AdminCtx }) {
+  const { group } = ctx;
+  const wanted = ctx.bring.filter((i) => !i.memberId).length;
+  return (
+    <Section
+      title="🥗 Wer bringt was mit?"
+      aside={<span className="chip">{wanted ? `${wanted} noch gesucht` : `${ctx.bring.length} Einträge`}</span>}
+    >
+      <p className="text-sm text-ink-soft">
+        Alle sehen die Liste auf ihrer Wichtel-Seite und tragen sich selbst ein. Trag hier ein, was noch gebraucht wird – oder wer
+        schon was zugesagt hat.
+      </p>
+      {ctx.bring.length > 0 && (
+        <ul className="space-y-1.5">
+          {ctx.bring.map((i) => {
+            const cat = BRING_CATEGORIES.find((c) => c.id === i.category);
+            return (
+              <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-xl bg-white px-3 py-2 text-sm">
+                <span>{cat?.emoji}</span>
+                <span className="min-w-[9rem] flex-1 font-semibold break-words">{i.title}</span>
+                <span className="chip">{i.memberId ? nameOf(ctx, i.memberId) : "🙋 gesucht"}</span>
+                <form action={deleteBringItemAdminAction.bind(null, group.id, i.id)}>
+                  <button className="btn btn-ghost btn-sm" aria-label={`${i.title} löschen`}>
+                    🗑️
+                  </button>
+                </form>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <ActionForm action={addBringItemAdminAction.bind(null, group.id)} resetOnSuccess className="grid gap-3 sm:grid-cols-4">
+        <Field label="Was?" className="sm:col-span-2">
+          <input name="title" required maxLength={80} className="input" placeholder="z. B. Glühwein, Nachtisch, Lichterkette" />
+        </Field>
+        <Field label="Kategorie">
+          <select name="category" className="input" defaultValue="essen">
+            {BRING_CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.emoji} {c.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Wer?">
+          <select name="member" className="input" defaultValue="">
+            <option value="">🙋 noch gesucht</option>
+            {ctx.members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.avatar} {m.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <div className="sm:col-span-4">
+          <SubmitButton className="btn-secondary btn-sm">Eintragen</SubmitButton>
+        </div>
+      </ActionForm>
+    </Section>
   );
 }
 
@@ -207,11 +330,25 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
   const nextAvatar = freeAvatar(ctx.members.map((m) => m.avatar));
   return (
     <div className="space-y-5">
-      <Section title="👥 Teilnehmer" aside={<span className="chip">{ctx.participantIds.size} in Runde {round.year}</span>}>
+      <Section
+        title="👥 Teilnehmer"
+        aside={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="chip">
+              {ctx.participantIds.size} in Runde {round.year}
+            </span>
+            {ctx.members.length > 0 && (
+              <Link href={`/gruppen/${group.id}/karten`} className="btn btn-ghost btn-sm">
+                🖨️ Karten drucken
+              </Link>
+            )}
+          </div>
+        }
+      >
         {!planning && (
           <p className="rounded-xl bg-paper-2 px-3 py-2 text-sm">
-            Die Runde ist ausgelost. Neue Leute kommen ab der nächsten Runde dazu – oder du setzt die Auslosung zurück, solange noch
-            niemand sein Los geöffnet hat.
+            Die Runde ist ausgelost. Neue Leute kommen ab der nächsten Runde dazu – oder du setzt die Auslosung zurück, solange
+            noch niemand sein Los geöffnet hat.
           </p>
         )}
         <ul className="space-y-3">
@@ -230,7 +367,9 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
                     <div className="flex flex-wrap gap-1.5 text-xs">
                       {m.household && <span className="chip">🏠 {m.household}</span>}
                       {guardian && <span className="chip">🧸 betreut von {guardian.name}</span>}
-                      <span className="chip">{m.lastSeenAt ? `👀 zuletzt ${formatShort(m.lastSeenAt)}` : "✉️ Link noch nicht geöffnet"}</span>
+                      <span className="chip">
+                        {m.lastSeenAt ? `👀 zuletzt ${formatShort(m.lastSeenAt)}` : "✉️ Link noch nicht geöffnet"}
+                      </span>
                       {ctx.modules.wishlist && <span className="chip">🎁 {ctx.wishCounts.get(m.id) ?? 0} Wünsche</span>}
                       {!inRound && <span className="chip">macht diese Runde nicht mit</span>}
                     </div>
@@ -241,12 +380,15 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
                     </form>
                   )}
                 </div>
-                <div className="mt-3">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <ShareButtons
                     compact
                     text={`Hallo ${m.name}! 🎁 Hier ist dein persönlicher Link für unser Wichteln „${group.name}“. Bitte nicht weitergeben – er gehört nur dir:`}
                     url={link}
                   />
+                  <Link href={`/gruppen/${group.id}/karten?m=${m.id}`} className="btn btn-ghost btn-sm">
+                    🖨️ QR-Karte
+                  </Link>
                 </div>
                 <details className="mt-3">
                   <summary className="cursor-pointer text-sm font-bold text-secondary-dark">Bearbeiten</summary>
@@ -278,7 +420,9 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
                   </ActionForm>
                   <div className="mt-3 flex flex-wrap gap-2 border-t border-ink/10 pt-3">
                     <form action={rotateLinkAction.bind(null, group.id, m.id)}>
-                      <ConfirmSubmit message={`Neuen Link für ${m.name} ausstellen? Der alte Link funktioniert dann nicht mehr. Die Gruppe sieht im Verlauf, dass ein neuer Link ausgestellt wurde.`}>
+                      <ConfirmSubmit
+                        message={`Neuen Link für ${m.name} ausstellen? Der alte Link funktioniert dann nicht mehr. Die Gruppe sieht im Verlauf, dass ein neuer Link ausgestellt wurde.`}
+                      >
                         🔗 Neuen Link ausstellen
                       </ConfirmSubmit>
                     </form>
@@ -293,13 +437,16 @@ export function MembersTab({ ctx }: { ctx: AdminCtx }) {
             );
           })}
         </ul>
-        {ctx.members.length === 0 && <p className="text-ink-soft">Noch niemand da. Leg unten Leute an oder teile den Gruppenlink.</p>}
+        {ctx.members.length === 0 && (
+          <p className="text-ink-soft">Noch niemand da. Leg unten Leute an oder teile den Gruppenlink.</p>
+        )}
       </Section>
 
       <Section title="➕ Person hinzufügen">
         <p className="text-sm text-ink-soft">
           Für alle, die sich nicht selbst eintragen wollen oder können (z. B. Oma oder Kinder). Danach schickst du ihnen ihren
-          persönlichen Link. Tipp: Damit niemand heimlich schaut, sieht jeder beim Öffnen seines Loses, wann es zum ersten Mal geöffnet wurde.
+          persönlichen Link. Tipp: Damit niemand heimlich schaut, sieht jeder beim Öffnen seines Loses, wann es zum ersten Mal
+          geöffnet wurde.
         </p>
         <ActionForm action={addMemberAction.bind(null, group.id)} className="space-y-3" resetOnSuccess>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -340,10 +487,18 @@ export function RulesTab({ ctx }: { ctx: AdminCtx }) {
   return (
     <div className="space-y-5">
       <Section title="📜 Regeln für die Auslosung">
-        {locked && <p className="rounded-xl bg-paper-2 px-3 py-2 text-sm">Die Runde ist ausgelost – die Regeln sind jetzt fest.</p>}
+        {locked && (
+          <p className="rounded-xl bg-paper-2 px-3 py-2 text-sm">Die Runde ist ausgelost – die Regeln sind jetzt fest.</p>
+        )}
         <ActionForm action={saveRulesAction.bind(null, group.id)} className="space-y-3">
           <fieldset disabled={locked} className="space-y-3">
-            <ToggleRow name="households" emoji="🏠" label="Haushalte & Paare" text="Wer im selben Haushalt lebt, zieht sich nicht gegenseitig." defaultChecked={rules.households} />
+            <ToggleRow
+              name="households"
+              emoji="🏠"
+              label="Haushalte & Paare"
+              text="Wer im selben Haushalt lebt, zieht sich nicht gegenseitig."
+              defaultChecked={rules.households}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/70 p-3">
               <span className="flex gap-3">
                 <span className="text-2xl">🔁</span>
@@ -361,14 +516,28 @@ export function RulesTab({ ctx }: { ctx: AdminCtx }) {
                 ))}
               </select>
             </div>
-            <ToggleRow name="noMutual" emoji="🔀" label="Keine Gegenseitigkeit" text="Wenn A B beschenkt, beschenkt B nicht A." defaultChecked={rules.noMutual} />
-            <ToggleRow name="bigCircle" emoji="⭕" label="Ein großer Kreis" text="Eine einzige Kette A→B→C→…→A – perfekt für eine Bescherung reihum." defaultChecked={rules.bigCircle} />
+            <ToggleRow
+              name="noMutual"
+              emoji="🔀"
+              label="Keine Gegenseitigkeit"
+              text="Wenn A B beschenkt, beschenkt B nicht A."
+              defaultChecked={rules.noMutual}
+            />
+            <ToggleRow
+              name="bigCircle"
+              emoji="⭕"
+              label="Ein großer Kreis"
+              text="Eine einzige Kette A→B→C→…→A – perfekt für eine Bescherung reihum."
+              defaultChecked={rules.bigCircle}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/70 p-3">
               <span className="flex gap-3">
                 <span className="text-2xl">🎁</span>
                 <span>
                   <span className="block font-bold">Geschenke pro Person</span>
-                  <span className="block text-sm text-ink-soft">Bei 2 beschenkt jeder zwei Leute und bekommt zwei Geschenke.</span>
+                  <span className="block text-sm text-ink-soft">
+                    Bei 2 beschenkt jeder zwei Leute und bekommt zwei Geschenke.
+                  </span>
                 </span>
               </span>
               <select name="giftsPerPerson" defaultValue={String(rules.giftsPerPerson)} className="input !w-auto">
@@ -382,11 +551,16 @@ export function RulesTab({ ctx }: { ctx: AdminCtx }) {
       </Section>
 
       <Section title="🚫 Ausschlüsse">
-        <p className="text-sm text-ink-soft">Bestimmte Paare, die sich nicht ziehen sollen – z. B. weil sie sich eh schon beschenken.</p>
+        <p className="text-sm text-ink-soft">
+          Bestimmte Paare, die sich nicht ziehen sollen – z. B. weil sie sich eh schon beschenken.
+        </p>
         {ctx.exclusions.length > 0 && (
           <ul className="space-y-2">
             {ctx.exclusions.map((e) => (
-              <li key={`${e.giverId}>${e.receiverId}`} className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
+              <li
+                key={`${e.giverId}>${e.receiverId}`}
+                className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2"
+              >
                 <span>
                   {nameOf(ctx, e.giverId)} <span className="text-ink-soft">zieht nicht</span> {nameOf(ctx, e.receiverId)}
                 </span>
@@ -506,16 +680,36 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
         <Section title={`🗓️ Runde ${round.year}`}>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Budget von (€)">
-              <input name="budgetMin" type="number" min={0} defaultValue={round.budgetMin ?? ""} className="input" placeholder="z. B. 20" />
+              <input
+                name="budgetMin"
+                type="number"
+                min={0}
+                defaultValue={round.budgetMin ?? ""}
+                className="input"
+                placeholder="z. B. 20"
+              />
             </Field>
             <Field label="Budget bis (€)">
-              <input name="budgetMax" type="number" min={0} defaultValue={round.budgetMax ?? ""} className="input" placeholder="z. B. 30" />
+              <input
+                name="budgetMax"
+                type="number"
+                min={0}
+                defaultValue={round.budgetMax ?? ""}
+                className="input"
+                placeholder="z. B. 30"
+              />
             </Field>
             <Field label="Bescherung am">
               <input name="eventAt" type="datetime-local" defaultValue={dateToBerlinLocal(round.eventAt)} className="input" />
             </Field>
             <Field label="Ort">
-              <input name="eventPlace" defaultValue={round.eventPlace ?? ""} className="input" maxLength={120} placeholder="z. B. bei Oma" />
+              <input
+                name="eventPlace"
+                defaultValue={round.eventPlace ?? ""}
+                className="input"
+                maxLength={120}
+                placeholder="z. B. bei Oma"
+              />
             </Field>
             <Field label="Variante">
               <select name="variant" defaultValue={round.variant} className="input">
@@ -527,25 +721,59 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
               </select>
             </Field>
             <Field label="Thema / Hinweis zur Variante (optional)">
-              <input name="variantNote" defaultValue={round.variantNote ?? ""} className="input" maxLength={200} placeholder="z. B. „Alles in Rot“" />
+              <input
+                name="variantNote"
+                defaultValue={round.variantNote ?? ""}
+                className="input"
+                maxLength={200}
+                placeholder="z. B. „Alles in Rot“"
+              />
             </Field>
             <Field label="Titel der Runde (optional)" className="sm:col-span-2">
-              <input name="title" defaultValue={round.title ?? ""} className="input" maxLength={80} placeholder={`Wichteln ${round.year}`} />
+              <input
+                name="title"
+                defaultValue={round.title ?? ""}
+                className="input"
+                maxLength={80}
+                placeholder={`Wichteln ${round.year}`}
+              />
             </Field>
           </div>
         </Section>
 
         <Section title="✨ Enthüllung">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className={`cursor-pointer rounded-2xl border-2 p-4 ${round.revealMode === "link" ? "border-secondary bg-white" : "border-transparent bg-white/60"}`}>
-              <input type="radio" name="revealMode" value="link" defaultChecked={round.revealMode === "link"} disabled={!planning} className="mr-2" />
+            <label
+              className={`cursor-pointer rounded-2xl border-2 p-4 ${round.revealMode === "link" ? "border-secondary bg-white" : "border-transparent bg-white/60"}`}
+            >
+              <input
+                type="radio"
+                name="revealMode"
+                value="link"
+                defaultChecked={round.revealMode === "link"}
+                disabled={!planning}
+                className="mr-2"
+              />
               <span className="font-bold">📱 Persönlicher Link</span>
-              <span className="block text-sm text-ink-soft">Jeder öffnet sein Los, wann er will – mit Animation auf dem Handy.</span>
+              <span className="block text-sm text-ink-soft">
+                Jeder öffnet sein Los, wann er will – mit Animation auf dem Handy.
+              </span>
             </label>
-            <label className={`cursor-pointer rounded-2xl border-2 p-4 ${round.revealMode === "live" ? "border-secondary bg-white" : "border-transparent bg-white/60"}`}>
-              <input type="radio" name="revealMode" value="live" defaultChecked={round.revealMode === "live"} disabled={!planning} className="mr-2" />
+            <label
+              className={`cursor-pointer rounded-2xl border-2 p-4 ${round.revealMode === "live" ? "border-secondary bg-white" : "border-transparent bg-white/60"}`}
+            >
+              <input
+                type="radio"
+                name="revealMode"
+                value="live"
+                defaultChecked={round.revealMode === "live"}
+                disabled={!planning}
+                className="mr-2"
+              />
               <span className="font-bold">📺 Live-Show</span>
-              <span className="block text-sm text-ink-soft">Alle gemeinsam: Show auf dem Fernseher, jeder zieht reihum auf seinem Handy.</span>
+              <span className="block text-sm text-ink-soft">
+                Alle gemeinsam: Show auf dem Fernseher, jeder zieht reihum auf seinem Handy.
+              </span>
             </label>
           </div>
           <div>
@@ -563,7 +791,10 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
               ))}
             </div>
           </div>
-          <Field label="Lose öffnen sich frühestens am (optional)" hint="Z. B. „am 1. Advent um 18 Uhr“ – bis dahin sehen alle einen Countdown.">
+          <Field
+            label="Lose öffnen sich frühestens am (optional)"
+            hint="Z. B. „am 1. Advent um 18 Uhr“ – bis dahin sehen alle einen Countdown."
+          >
             <input name="revealAt" type="datetime-local" defaultValue={dateToBerlinLocal(round.revealAt)} className="input" />
           </Field>
         </Section>
@@ -571,7 +802,14 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
         <Section title="🧩 Module">
           <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(DEFAULT_MODULES) as (keyof RoundModules)[]).map((k) => (
-              <ToggleRow key={k} name={`mod:${k}`} emoji={MODULE_INFO[k].emoji} label={MODULE_INFO[k].label} text={MODULE_INFO[k].text} defaultChecked={modules[k]} />
+              <ToggleRow
+                key={k}
+                name={`mod:${k}`}
+                emoji={MODULE_INFO[k].emoji}
+                label={MODULE_INFO[k].label}
+                text={MODULE_INFO[k].text}
+                defaultChecked={modules[k]}
+              />
             ))}
           </div>
         </Section>
@@ -596,11 +834,71 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
               </select>
             </Field>
           </div>
-          <ToggleRow name="joinOpen" emoji="💌" label="Selbst eintragen erlaubt" text="Jeder mit dem Gruppenlink kann sich eintragen (solange nicht ausgelost ist)." defaultChecked={group.joinOpen} />
+          <ToggleRow
+            name="joinOpen"
+            emoji="💌"
+            label="Selbst eintragen erlaubt"
+            text="Jeder mit dem Gruppenlink kann sich eintragen (solange nicht ausgelost ist)."
+            defaultChecked={group.joinOpen}
+          />
           <SubmitButton className="btn-secondary btn-sm">Speichern</SubmitButton>
         </ActionForm>
       </Section>
+      <OrgaTeamSection ctx={ctx} />
     </div>
+  );
+}
+
+function OrgaTeamSection({ ctx }: { ctx: AdminCtx }) {
+  const { group, team, role } = ctx;
+  return (
+    <Section title="👑 Organisator-Team">
+      <p className="text-sm text-ink-soft">
+        Mit-Organisatoren können alles einstellen, Leute hinzufügen und auslosen – wer wen beschenkt, sehen auch sie nicht. Die
+        Gruppe löschen und das Team verwalten kann nur, wer sie gegründet hat.
+      </p>
+      <ul className="space-y-2">
+        {team.owner && (
+          <li className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
+            <span>
+              <b>{team.owner.displayName}</b> <span className="text-sm text-ink-soft">@{team.owner.username}</span>
+            </span>
+            <span className="chip">Gründer{team.owner.id === ctx.accountId ? " · Du" : ""}</span>
+          </li>
+        )}
+        {team.admins.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white px-3 py-2">
+            <span>
+              <b>{a.displayName}</b> <span className="text-sm text-ink-soft">@{a.username}</span>
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="chip">Mit-Organisator{a.id === ctx.accountId ? " · Du" : ""}</span>
+              {role === "owner" && (
+                <form action={removeAdminAction.bind(null, group.id, a.id)}>
+                  <ConfirmSubmit message={`${a.displayName} aus dem Organisator-Team entfernen?`}>Entfernen</ConfirmSubmit>
+                </form>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {role === "owner" ? (
+        <>
+          <InviteAdmin groupId={group.id} groupName={group.name} />
+          <form action={revokeAdminInvitesAction.bind(null, group.id)}>
+            <button className="text-sm font-semibold text-ink-soft underline-offset-2 hover:underline">
+              Alle offenen Einladungslinks ungültig machen
+            </button>
+          </form>
+        </>
+      ) : (
+        <form action={leaveOrgaAction.bind(null, group.id)}>
+          <ConfirmSubmit message="Willst du das Organisator-Team verlassen? Deine Teilnahme an der Gruppe bleibt.">
+            Team verlassen
+          </ConfirmSubmit>
+        </form>
+      )}
+    </Section>
   );
 }
 
@@ -624,7 +922,9 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
             ✅ Alles bereit: Mit {participants.length} Teilnehmern und euren Regeln geht die Auslosung auf.
           </p>
         ) : (
-          <p className="rounded-xl bg-red-50 px-3 py-2 font-semibold text-red-700">⚠️ {ctx.check && !ctx.check.ok ? ctx.check.message : ""}</p>
+          <p className="rounded-xl bg-red-50 px-3 py-2 font-semibold text-red-700">
+            ⚠️ {ctx.check && !ctx.check.ok ? ctx.check.message : ""}
+          </p>
         )}
         {round.revealMode === "live" ? (
           <div className="space-y-3 rounded-2xl bg-paper-2 p-4">
@@ -632,11 +932,17 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
             <ol className="list-decimal space-y-1 pl-5 text-sm">
               <li>Du startest die Show – sie öffnet sich als Bildschirm-Ansicht. Am besten auf Fernseher oder Laptop.</li>
               <li>Alle öffnen ihren persönlichen Link auf dem Handy und tippen auf „Zur Live-Show“.</li>
-              <li>Reihum zieht jeder sein Los auf dem Handy, der Bildschirm sorgt für Trommelwirbel und Konfetti – ohne Namen zu verraten.</li>
+              <li>
+                Reihum zieht jeder sein Los auf dem Handy, der Bildschirm sorgt für Trommelwirbel und Konfetti – ohne Namen zu
+                verraten.
+              </li>
               <li>Wer nicht dabei ist, öffnet sein Los später über seinen Link.</li>
             </ol>
             <form action={startLiveAction.bind(null, group.id, "auslosung")}>
-              <ConfirmSubmit className="btn-primary btn-lg" message="Live-Show starten? Die Lose werden dabei gezogen – danach lassen sich Teilnehmer und Regeln nicht mehr ändern.">
+              <ConfirmSubmit
+                className="btn-primary btn-lg"
+                message="Live-Show starten? Die Lose werden dabei gezogen – danach lassen sich Teilnehmer und Regeln nicht mehr ändern."
+              >
                 🎬 Live-Show starten
               </ConfirmSubmit>
             </form>
@@ -661,15 +967,63 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
     <div className="space-y-5">
       <Section title="✉️ Wer hat sein Los schon geöffnet?">
         <ul className="grid gap-2 sm:grid-cols-2">
-          {participants.map((m) => (
-            <li key={m.id} className="flex items-center justify-between rounded-xl bg-white px-3 py-2">
-              <span>
-                {m.avatar} {m.name}
-              </span>
-              <span className={`chip ${opened.has(m.id) ? "!bg-emerald-100" : ""}`}>{opened.has(m.id) ? "✓ geöffnet" : "noch zu"}</span>
-            </li>
-          ))}
+          {participants.map((m) => {
+            const isOpen = opened.has(m.id);
+            const nudge =
+              !isOpen &&
+              ctx.modules.reminders &&
+              round.status === "gezogen" &&
+              !(round.revealMode === "live" && ctx.liveKind === "auslosung");
+            return (
+              <li key={m.id} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2">
+                <span>
+                  {m.avatar} {m.name}
+                </span>
+                <span className="flex items-center gap-1.5">
+                  {nudge && (
+                    <a
+                      href={whatsappUrl(
+                        `Hallo ${m.name}! 🎅 Dein Wichtel-Los für „${group.name}“ wartet noch darauf, geöffnet zu werden. Hier ist dein persönlicher Link – nur für dich:\n${ctx.memberLinks.get(m.id)}`,
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm !px-2.5 text-white"
+                      style={{ background: "#25D366" }}
+                      title={`${m.name} per WhatsApp erinnern`}
+                    >
+                      Erinnern
+                    </a>
+                  )}
+                  <span className={`chip ${isOpen ? "!bg-emerald-100" : ""}`}>{isOpen ? "✓ geöffnet" : "noch zu"}</span>
+                </span>
+              </li>
+            );
+          })}
         </ul>
+        {ctx.modules.reminders &&
+          round.status === "gezogen" &&
+          participants.some((m) => !opened.has(m.id)) &&
+          participants.some((m) => opened.has(m.id)) && (
+            <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-paper-2 p-3 text-sm">
+              <span className="flex-1">
+                Sammel-Erinnerung für eure WhatsApp-Gruppe – <b>ohne</b> persönliche Links, die gehören nur in Einzelnachrichten.
+              </span>
+              <a
+                href={whatsappUrl(
+                  `🎁 Kleine Wichtel-Erinnerung: ${participants
+                    .filter((m) => !opened.has(m.id))
+                    .map((m) => m.name)
+                    .join(", ")} – euer Los ist noch zu! Öffnet einfach euren persönlichen Wichtel-Link. 🎅`,
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm text-white"
+                style={{ background: "#25D366", boxShadow: "0 4px 0 #128C7E" }}
+              >
+                An die Gruppe schicken
+              </a>
+            </div>
+          )}
         {round.status === "gezogen" && (
           <div className="flex flex-wrap gap-2">
             {round.revealMode === "live" &&
@@ -684,7 +1038,9 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
               ))}
             {!anyOpened && (
               <ActionForm action={redrawAction.bind(null, group.id)}>
-                <ConfirmSubmit message="Auslosung zurücksetzen? Danach kannst du Teilnehmer und Regeln ändern und neu losen.">↩️ Zurücksetzen</ConfirmSubmit>
+                <ConfirmSubmit message="Auslosung zurücksetzen? Danach kannst du Teilnehmer und Regeln ändern und neu losen.">
+                  ↩️ Zurücksetzen
+                </ConfirmSubmit>
               </ActionForm>
             )}
           </div>
@@ -694,17 +1050,23 @@ export function DrawTab({ ctx }: { ctx: AdminCtx }) {
       {round.status === "gezogen" && (
         <Section title="🔒 Versiegelte Umschläge">
           <p className="text-sm text-ink-soft">
-            Für den Notfall: Wenn jemand nicht mehr weiß, wen er beschenkt, und seinen Link verloren hat, kannst du seinen Umschlag
-            öffnen. Das sieht die ganze Gruppe im Verlauf – so bleibt es fair. Besser: einfach einen neuen Link ausstellen (Teilnehmer).
+            Für den Notfall: Wenn jemand nicht mehr weiß, wen er beschenkt, und seinen Link verloren hat, kannst du seinen
+            Umschlag öffnen. Das sieht die ganze Gruppe im Verlauf – so bleibt es fair. Besser: einfach einen neuen Link
+            ausstellen (Teilnehmer).
           </p>
           <ul className="grid gap-2 sm:grid-cols-2">
             {participants.map((m) => (
               <li key={m.id} className="rounded-xl bg-white px-3 py-2">
-                <ActionForm action={breakSealAction.bind(null, group.id, m.id)} className="flex items-center justify-between gap-2">
+                <ActionForm
+                  action={breakSealAction.bind(null, group.id, m.id)}
+                  className="flex items-center justify-between gap-2"
+                >
                   <span>
                     {m.avatar} {m.name}
                   </span>
-                  <ConfirmSubmit message={`Wirklich den Umschlag von ${m.name} öffnen? Die ganze Gruppe sieht das im Verlauf.`}>🔓 Öffnen</ConfirmSubmit>
+                  <ConfirmSubmit message={`Wirklich den Umschlag von ${m.name} öffnen? Die ganze Gruppe sieht das im Verlauf.`}>
+                    🔓 Öffnen
+                  </ConfirmSubmit>
                 </ActionForm>
               </li>
             ))}
@@ -730,7 +1092,13 @@ export async function ResolveTab({ ctx }: { ctx: AdminCtx }) {
     return (
       <Section title="🎉 Bescherung & Auflösung">
         <p>
-          {round.eventAt ? <>Bescherung: <b>{formatDateTime(round.eventAt)}</b></> : "Noch kein Datum für die Bescherung festgelegt."}
+          {round.eventAt ? (
+            <>
+              Bescherung: <b>{formatDateTime(round.eventAt)}</b>
+            </>
+          ) : (
+            "Noch kein Datum für die Bescherung festgelegt."
+          )}
           {round.eventPlace && <> · {round.eventPlace}</>}
         </p>
         {modules.giftStatus && (
@@ -746,8 +1114,8 @@ export async function ResolveTab({ ctx }: { ctx: AdminCtx }) {
         <div className="space-y-3 rounded-2xl bg-paper-2 p-4">
           <p className="font-bold">📺 Auflösungs-Show</p>
           <p className="text-sm">
-            Auf dem Fernseher wird reihum aufgelöst: „Wer hat Anna beschenkt?“ – erst der Tipp, dann Trommelwirbel und die Wahrheit.
-            Am Ende gibt es die Rangliste der besten Detektive.
+            Auf dem Fernseher wird reihum aufgelöst: „Wer hat Anna beschenkt?“ – erst der Tipp, dann Trommelwirbel und die
+            Wahrheit. Am Ende gibt es die Rangliste der besten Detektive.
           </p>
           {ctx.liveUrl && ctx.liveKind === "aufloesung" ? (
             <a href={ctx.liveUrl} target="_blank" className="btn btn-primary">
@@ -851,15 +1219,17 @@ export function HistoryTab({ ctx }: { ctx: AdminCtx }) {
         </Section>
       )}
 
-      <Section title="⚠️ Gruppe löschen">
-        <p className="text-sm text-ink-soft">Löscht die Gruppe mit allen Runden, Wunschlisten und Fotos – endgültig.</p>
-        <ActionForm action={deleteGroupAction.bind(null, group.id)} className="flex flex-wrap items-end gap-3">
-          <Field label={`Zur Bestätigung „${group.name}“ eintippen`}>
-            <input name="confirm" className="input" autoComplete="off" />
-          </Field>
-          <SubmitButton className="btn-primary">Endgültig löschen</SubmitButton>
-        </ActionForm>
-      </Section>
+      {ctx.role === "owner" && (
+        <Section title="⚠️ Gruppe löschen">
+          <p className="text-sm text-ink-soft">Löscht die Gruppe mit allen Runden, Wunschlisten und Fotos – endgültig.</p>
+          <ActionForm action={deleteGroupAction.bind(null, group.id)} className="flex flex-wrap items-end gap-3">
+            <Field label={`Zur Bestätigung „${group.name}“ eintippen`}>
+              <input name="confirm" className="input" autoComplete="off" />
+            </Field>
+            <SubmitButton className="btn-primary">Endgültig löschen</SubmitButton>
+          </ActionForm>
+        </Section>
+      )}
     </div>
   );
 }

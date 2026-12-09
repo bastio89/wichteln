@@ -1,15 +1,4 @@
-import {
-  bigint,
-  boolean,
-  customType,
-  integer,
-  jsonb,
-  pgSchema,
-  primaryKey,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { bigint, boolean, customType, integer, jsonb, pgSchema, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -119,6 +108,7 @@ export type RoundModules = {
   guessing: boolean;
   thanksWall: boolean;
   wrapped: boolean;
+  bring: boolean;
 };
 
 export type RoundStatus = "planung" | "gezogen" | "aufgeloest" | "archiviert";
@@ -178,6 +168,10 @@ export const wishes = w.table("wishes", {
   priority: integer("priority").notNull().default(2),
   note: text("note"),
   sort: integer("sort").notNull().default(0),
+  previewTitle: text("preview_title"),
+  previewImage: text("preview_image"),
+  previewPrice: text("preview_price"),
+  previewSite: text("preview_site"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 
@@ -290,3 +284,38 @@ export type Round = typeof rounds.$inferSelect;
 export type Assignment = typeof assignments.$inferSelect;
 export type Wish = typeof wishes.$inferSelect;
 export type Account = typeof accounts.$inferSelect;
+
+// ------------------------------------------------------------------ Mit-Organisatoren
+export const groupAdmins = w.table(
+  "group_admins",
+  {
+    groupId: uuid("group_id").notNull(),
+    accountId: uuid("account_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.accountId] })],
+);
+
+export const adminInvites = w.table("admin_invites", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  groupId: uuid("group_id").notNull(),
+  tokenHash: text("token_hash").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+  expiresAt: ts("expires_at").notNull(),
+  usedAt: ts("used_at"),
+  usedBy: uuid("used_by"),
+});
+
+// ------------------------------------------------------------------ Mitbring-Liste
+export type BringCategory = "essen" | "trinken" | "spiele" | "deko" | "sonstiges";
+
+export const bringItems = w.table("bring_items", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  roundId: uuid("round_id").notNull(),
+  title: text("title").notNull(),
+  category: text("category").$type<BringCategory>().notNull().default("essen"),
+  memberId: uuid("member_id"),
+  createdBy: uuid("created_by"),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+export type BringItem = typeof bringItems.$inferSelect;

@@ -279,43 +279,105 @@ h3,
   }
 
   .ribbon {
-    background: repeating-linear-gradient(
-      -45deg,
-      var(--primary) 0 14px,
-      #fff 14px 28px
-    );
+    background: repeating-linear-gradient(-45deg, var(--primary) 0 14px, #fff 14px 28px);
   }
 }
 
 /* ------------------------------------------------------------------ Animationen */
 @keyframes wobble {
-  0%, 100% { transform: rotate(-3deg); }
-  50% { transform: rotate(3deg); }
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
 }
 @keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
 }
 @keyframes twinkle {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 1; }
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 @keyframes shake {
-  0%, 100% { transform: translateX(0) rotate(0); }
-  20% { transform: translateX(-6px) rotate(-4deg); }
-  40% { transform: translateX(6px) rotate(4deg); }
-  60% { transform: translateX(-4px) rotate(-2deg); }
-  80% { transform: translateX(4px) rotate(2deg); }
+  0%,
+  100% {
+    transform: translateX(0) rotate(0);
+  }
+  20% {
+    transform: translateX(-6px) rotate(-4deg);
+  }
+  40% {
+    transform: translateX(6px) rotate(4deg);
+  }
+  60% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+  80% {
+    transform: translateX(4px) rotate(2deg);
+  }
 }
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgba(244, 185, 66, 0.7); }
-  100% { box-shadow: 0 0 0 22px rgba(244, 185, 66, 0); }
+  0% {
+    box-shadow: 0 0 0 0 rgba(244, 185, 66, 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 22px rgba(244, 185, 66, 0);
+  }
 }
-.animate-wobble { animation: wobble 2.4s ease-in-out infinite; }
-.animate-float { animation: float 3.2s ease-in-out infinite; }
-.animate-twinkle { animation: twinkle 2s ease-in-out infinite; }
-.animate-shake { animation: shake 0.5s ease-in-out; }
-.animate-pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+.animate-wobble {
+  animation: wobble 2.4s ease-in-out infinite;
+}
+.animate-float {
+  animation: float 3.2s ease-in-out infinite;
+}
+.animate-twinkle {
+  animation: twinkle 2s ease-in-out infinite;
+}
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+.animate-pulse-ring {
+  animation: pulse-ring 1.4s ease-out infinite;
+}
+
+/* ------------------------------------------------------------------ Drucken (Wichtel-Karten) */
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .print-sheet {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6mm;
+  }
+  .print-card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .animate-wobble,

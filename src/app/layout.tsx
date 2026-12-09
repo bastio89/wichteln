@@ -36,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <FxProvider>
           <Snowfall />
           <div className="relative z-10 flex min-h-dvh flex-col">
-            <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 pt-4 pb-2 sm:px-6">
+            <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 pt-4 pb-2 sm:px-6 print:hidden">
               <Logo />
               <div className="flex items-center gap-2">
                 <FxToggles />
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
             </header>
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">{children}</main>
-            <footer className="pb-6 text-center text-xs text-on-dark/50">
+            <footer className="pb-6 text-center text-xs text-on-dark/50 print:hidden">
               Wichtelwerk · mit ❤️ und viel Glühwein gebaut von Sebastian Oczachowski
             </footer>
           </div>

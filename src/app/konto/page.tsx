@@ -5,6 +5,7 @@ import { requireAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { groups, members, passkeys } from "@/lib/db/schema";
 import { memberToken } from "@/lib/wichtel";
+import { organizedGroups } from "@/lib/orga";
 import { formatDate } from "@/lib/time";
 import { ActionForm, Field, SubmitButton } from "@/components/ui/forms";
 import { changePasswordAction, deletePasskeyAction, logoutAction, updateProfileAction } from "./actions";
@@ -18,7 +19,7 @@ export default async function KontoPage({ searchParams }: { searchParams: Promis
   const { wiederhergestellt } = await searchParams;
 
   const [owned, memberships, keys] = await Promise.all([
-    db.select().from(groups).where(eq(groups.ownerAccountId, account.id)).orderBy(desc(groups.createdAt)),
+    organizedGroups(account.id),
     db
       .select({ member: members, group: groups })
       .from(members)
@@ -54,12 +55,20 @@ export default async function KontoPage({ searchParams }: { searchParams: Promis
             + Neue Gruppe
           </Link>
         </div>
-        {owned.length === 0 && <p className="text-ink-soft">Du organisierst noch keine Gruppe. Leg los – es dauert nur eine Minute!</p>}
+        {owned.length === 0 && (
+          <p className="text-ink-soft">Du organisierst noch keine Gruppe. Leg los – es dauert nur eine Minute!</p>
+        )}
         <div className="grid gap-3 sm:grid-cols-2">
           {owned.map((g) => (
-            <Link key={g.id} href={`/gruppen/${g.id}`} className="rounded-2xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+            <Link
+              key={g.id}
+              href={`/gruppen/${g.id}`}
+              className="rounded-2xl bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            >
               <div className="font-display text-xl font-bold">{g.name}</div>
-              <div className="text-sm text-ink-soft">Organisiert von dir · seit {formatDate(g.createdAt)}</div>
+              <div className="text-sm text-ink-soft">
+                {g.role === "owner" ? "Gegründet von dir" : "👑 Du organisierst mit"} · seit {formatDate(g.createdAt)}
+              </div>
             </Link>
           ))}
         </div>
@@ -90,7 +99,9 @@ export default async function KontoPage({ searchParams }: { searchParams: Promis
         <h2 className="font-display text-2xl font-bold">🔐 Anmeldung & Sicherheit</h2>
         <div>
           <h3 className="mb-1 font-bold">Passkeys</h3>
-          <p className="mb-3 text-sm text-ink-soft">Anmelden per Fingerabdruck, Gesicht oder Geräte-PIN – sicherer und bequemer als ein Passwort.</p>
+          <p className="mb-3 text-sm text-ink-soft">
+            Anmelden per Fingerabdruck, Gesicht oder Geräte-PIN – sicherer und bequemer als ein Passwort.
+          </p>
           {keys.length > 0 && (
             <ul className="mb-3 space-y-2">
               {keys.map((k) => (
@@ -127,7 +138,9 @@ export default async function KontoPage({ searchParams }: { searchParams: Promis
           <p className="mb-3 text-sm text-ink-soft">Neue Codes erstellen – die alten werden dabei ungültig.</p>
           <NewCodesButton />
         </div>
-        <p className="text-sm text-ink-soft">Benutzername: <b>{account.username}</b></p>
+        <p className="text-sm text-ink-soft">
+          Benutzername: <b>{account.username}</b>
+        </p>
       </section>
     </div>
   );

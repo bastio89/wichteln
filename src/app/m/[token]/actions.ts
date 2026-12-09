@@ -6,6 +6,7 @@ import { clientIp, getAccount } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   assignments,
+  bringItems,
   guesses,
   liveSessions,
   members,
@@ -19,8 +20,9 @@ import {
   type GiftStatus,
   type MemberProfile,
 } from "@/lib/db/schema";
-import { REACTIONS } from "@/lib/constants";
+import { REACTIONS, bringCategory } from "@/lib/constants";
 import { activeLive } from "@/lib/live";
+import { linkPreview } from "@/lib/preview";
 import { pushToMembers } from "@/lib/push";
 import { rateLimit } from "@/lib/ratelimit";
 import {
@@ -91,14 +93,24 @@ export async function saveWishAction(token: string, _p: FormState, fd: FormData)
     }
   }
   const priceRaw = text(fd, "price", 10).replace(",", ".");
-  const price = priceRaw ? Math.round(Number(priceRaw)) : null;
-  const count = await db.select({ n: sql<number>`count(*)` }).from(wishes).where(eq(wishes.memberId, member.id));
+  const typed = priceRaw ? Math.round(Number(priceRaw)) : null;
+  const count = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(wishes)
+    .where(eq(wishes.memberId, member.id));
   if (Number(count[0]?.n ?? 0) >= 40) return { error: "Das sind schon ganz schön viele Wünsche 😉" };
+  // Vorschau (Bild, Titel, Preis) vom Shop holen – begrenzt, damit niemand die App als Abruf-Dienst missbraucht.
+  const preview = url && (await rateLimit(`preview:${member.id}`, 30, 3600)) ? await linkPreview(url) : null;
+  const price = typed !== null && Number.isFinite(typed) && typed >= 0 ? typed : (preview?.euro ?? null);
   await db.insert(wishes).values({
     memberId: member.id,
     title,
     url,
-    price: price !== null && Number.isFinite(price) && price >= 0 ? price : null,
+    price,
+    previewTitle: preview?.title ?? null,
+    previewImage: preview?.image ?? null,
+    previewPrice: preview?.price ?? null,
+    previewSite: preview?.site ?? null,
     priority: Math.min(3, Math.max(1, Number(fd.get("priority")) || 2)),
     note: text(fd, "note", 300) || null,
   });
@@ -180,7 +192,12 @@ export async function answerAction(token: string, questionId: string, _p: FormSt
     .from(messages)
     .innerJoin(assignments, eq(assignments.id, messages.assignmentId))
     .where(
-      and(eq(messages.id, questionId), eq(messages.kind, "frage"), eq(assignments.receiverId, member.id), eq(assignments.roundId, round.id)),
+      and(
+        eq(messages.id, questionId),
+        eq(messages.kind, "frage"),
+        eq(assignments.receiverId, member.id),
+        eq(assignments.roundId, round.id),
+      ),
     );
   if (!q) return { error: "Diese Frage gibt es nicht." };
   const body = text(fd, "body", 500);
@@ -283,7 +300,10 @@ export async function deleteThanksAction(token: string, postId: string) {
 export async function reactAction(token: string, postId: string, emoji: string) {
   const { member, round } = await ctx(token);
   if (!REACTIONS.includes(emoji)) return;
-  const [post] = await db.select({ id: thanksPosts.id }).from(thanksPosts).where(and(eq(thanksPosts.id, postId), eq(thanksPosts.roundId, round.id)));
+  const [post] = await db
+    .select({ id: thanksPosts.id })
+    .from(thanksPosts)
+    .where(and(eq(thanksPosts.id, postId), eq(thanksPosts.roundId, round.id)));
   if (!post) return;
   const existing = await db
     .select()
@@ -338,7 +358,10 @@ export async function savePushAction(token: string, sub: { endpoint: string; key
   await db
     .insert(pushSubscriptions)
     .values({ memberId: member.id, endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth })
-    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { memberId: member.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth } });
+    .onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: { memberId: member.id, p256dh: sub.keys.p256dh, auth: sub.keys.auth },
+    });
   return { ok: true };
 }
 
@@ -356,4 +379,61 @@ export async function liveInfo(token: string) {
     .where(and(eq(liveSessions.roundId, round.id), isNull(liveSessions.endedAt)))
     .limit(1);
   return live?.kind ?? null;
+}
+
+// ------------------------------------------------------------------ Wer bringt was mit?
+async function bringCtx(token: string) {
+  const c = await ctx(token);
+  if (!c.modules.bring) throw new Error("Die Mitbring-Liste ist in dieser Gruppe ausgeschaltet.");
+  return c;
+}
+
+export async function addBringAction(token: string, _p: FormState, fd: FormData): Promise<FormState> {
+  const { member, round, modules } = await ctx(token);
+  if (!modules.bring) return { error: "Die Mitbring-Liste ist in dieser Gruppe ausgeschaltet." };
+  const title = text(fd, "title", 80);
+  if (!title) return { error: "Was bringst du mit?" };
+  const mine = await db
+    .select({ n: sql<number>`count(*)` })
+    .from(bringItems)
+    .where(and(eq(bringItems.roundId, round.id), eq(bringItems.createdBy, member.id)));
+  if (Number(mine[0]?.n ?? 0) >= 20) return { error: "Das reicht für ein ganzes Buffet 😄" };
+  const wanted = fd.get("who") === "gesucht";
+  await db.insert(bringItems).values({
+    roundId: round.id,
+    title,
+    category: bringCategory(fd.get("category")),
+    memberId: wanted ? null : member.id,
+    createdBy: member.id,
+  });
+  return refresh(token, wanted ? "Eingetragen – mal sehen, wer's mitbringt!" : "Super, danke! 🙌");
+}
+
+/** „Bring ich mit!“ – nur für Dinge, die noch niemand übernommen hat. */
+export async function claimBringAction(token: string, itemId: string) {
+  const { member, round } = await bringCtx(token);
+  await db
+    .update(bringItems)
+    .set({ memberId: member.id })
+    .where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id), isNull(bringItems.memberId)));
+  refresh(token);
+}
+
+/** „Doch nicht“ – zurück auf die Gesucht-Liste. */
+export async function unclaimBringAction(token: string, itemId: string) {
+  const { member, round } = await bringCtx(token);
+  await db
+    .update(bringItems)
+    .set({ memberId: null })
+    .where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id), eq(bringItems.memberId, member.id)));
+  refresh(token);
+}
+
+/** Eigene Einträge löschen. */
+export async function deleteBringAction(token: string, itemId: string) {
+  const { member, round } = await bringCtx(token);
+  await db
+    .delete(bringItems)
+    .where(and(eq(bringItems.id, itemId), eq(bringItems.roundId, round.id), eq(bringItems.createdBy, member.id)));
+  refresh(token);
 }

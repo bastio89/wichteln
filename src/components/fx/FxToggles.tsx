@@ -19,8 +19,8 @@ export function FxToggles() {
         type="button"
         onClick={toggleSound}
         className="btn btn-ghost-dark btn-sm !px-2.5"
-        aria-label={sound ? "Töne ausschalten" : "Töne einschalten"}
-        title={sound ? "Töne aus" : "Töne an"}
+        aria-label={sound ? "Soundeffekte ausschalten" : "Soundeffekte einschalten"}
+        title={sound ? "Soundeffekte an – zum Ausschalten tippen" : "Soundeffekte aus – zum Einschalten tippen"}
       >
         {sound ? <Volume2 size={18} /> : <VolumeX size={18} className="opacity-60" />}
       </button>

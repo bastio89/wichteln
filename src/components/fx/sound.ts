@@ -20,6 +20,37 @@ function audio(): AudioContext | null {
   return ctx;
 }
 
+type AudioSessionNavigator = Navigator & { audioSession?: { type: string } };
+
+/**
+ * iPhone: WebAudio schweigt normalerweise, solange der Stummschalter an ist. Wer den Ton bewusst
+ * einschaltet, bekommt ihn trotzdem („playback“); sonst bleibt es beim Verhalten des Systems.
+ */
+export function preferPlayback(on: boolean) {
+  const session = (navigator as AudioSessionNavigator).audioSession;
+  if (!session) return;
+  try {
+    session.type = on ? "playback" : "auto";
+  } catch {
+    // ältere Browser kennen die Audio-Session nicht
+  }
+}
+
+/**
+ * Safari gibt Audio nur innerhalb einer Nutzergeste frei. Beim ersten Tippen auf der Seite
+ * wird der Kontext deshalb gestartet – spätere Klänge (z. B. nach dem Laden eines Loses) sind dann hörbar.
+ */
+export function unlockAudio() {
+  const c = audio();
+  if (!c || c.state === "running") return;
+  void c.resume();
+  const buffer = c.createBuffer(1, 1, 22050);
+  const src = c.createBufferSource();
+  src.buffer = buffer;
+  src.connect(c.destination);
+  src.start(0);
+}
+
 function tone(freq: number, start: number, duration: number, type: OscillatorType = "sine", gain = 0.18) {
   const c = audio();
   if (!c) return;
@@ -44,8 +75,23 @@ function bell(freq: number, start: number, gain = 0.12) {
 export const sfx = {
   /** „Jingle Bells“-Anfang als Glöckchen */
   jingle() {
-    const E = 659.25, G = 783.99, C = 523.25, D = 587.33;
-    const seq: [number, number][] = [[E, 0], [E, 0.18], [E, 0.36], [E, 0.72], [E, 0.9], [E, 1.08], [E, 1.44], [G, 1.62], [C, 1.8], [D, 2.0], [E, 2.2]];
+    const E = 659.25,
+      G = 783.99,
+      C = 523.25,
+      D = 587.33;
+    const seq: [number, number][] = [
+      [E, 0],
+      [E, 0.18],
+      [E, 0.36],
+      [E, 0.72],
+      [E, 0.9],
+      [E, 1.08],
+      [E, 1.44],
+      [G, 1.62],
+      [C, 1.8],
+      [D, 2.0],
+      [E, 2.2],
+    ];
     seq.forEach(([f, t]) => bell(f, t));
   },
   ding() {
@@ -106,7 +152,12 @@ export const sfx = {
   },
   /** Fanfare zum großen Moment */
   tada() {
-    const notes: [number, number, number][] = [[523.25, 0, 0.15], [659.25, 0.12, 0.15], [783.99, 0.24, 0.15], [1046.5, 0.36, 0.7]];
+    const notes: [number, number, number][] = [
+      [523.25, 0, 0.15],
+      [659.25, 0.12, 0.15],
+      [783.99, 0.24, 0.15],
+      [1046.5, 0.36, 0.7],
+    ];
     notes.forEach(([f, t, d]) => {
       tone(f, t, d, "triangle", 0.16);
       tone(f / 2, t, d, "sine", 0.08);

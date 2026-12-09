@@ -231,3 +231,20 @@ export function PhotoInput() {
     </div>
   );
 }
+
+/** Produktbild aus der Link-Vorschau – verschwindet still, wenn der Shop das Einbinden blockt. */
+export function PreviewImage({ src }: { src: string }) {
+  const [ok, setOk] = useState(true);
+  if (!ok) return null;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setOk(false)}
+      className="h-16 w-16 shrink-0 rounded-lg bg-white object-contain"
+    />
+  );
+}
