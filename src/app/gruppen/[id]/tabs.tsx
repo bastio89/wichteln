@@ -239,6 +239,16 @@ export async function OverviewTab({ ctx }: { ctx: AdminCtx }) {
         </Link>
       </Section>
 
+      <Section title="💃 Wichtel-Tanz">
+        <p className="text-sm text-ink-soft">
+          Eure Gruppe als tanzende Wichtel – mit den Gesichtern aus den Wichtel-Bildern. Ideal für den Fernseher bei der Feier
+          oder als Video für die WhatsApp-Gruppe.
+        </p>
+        <Link href={`/gruppen/${group.id}/tanz`} className="btn btn-secondary btn-sm">
+          💃 Tanz starten
+        </Link>
+      </Section>
+
       {ctx.modules.bring && round.status !== "archiviert" && <BringAdmin ctx={ctx} />}
     </div>
   );

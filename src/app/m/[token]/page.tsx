@@ -353,6 +353,14 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         </div>
       </section>
 
+      <Link href={`/m/${token}/tanz`} className="card flex items-center justify-between gap-3 transition hover:-translate-y-0.5">
+        <span>
+          <span className="block font-display text-2xl font-bold">💃 Wichtel-Tanz</span>
+          <span className="text-ink-soft">Eure Gruppe tanzt als Wichtel – mit euren Gesichtern. Auch als Video zum Teilen.</span>
+        </span>
+        <span className="btn btn-secondary shrink-0">Ansehen →</span>
+      </Link>
+
       <WardsSection ctx={ctx} />
 
       {events.length > 0 && (

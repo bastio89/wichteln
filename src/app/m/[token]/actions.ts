@@ -460,9 +460,17 @@ export async function saveAvatarPhotoAction(token: string, fd: FormData): Promis
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = sniffImage(bytes);
   if (!mime) return { error: "Das ist kein unterstütztes Bild." };
+  // Optional: das Gesicht ohne Rahmen (für den Wichtel-Tanz)
+  let face: { faceMime: string; faceData: Buffer } | null = null;
+  const faceFile = fd.get("face");
+  if (faceFile instanceof File && faceFile.size > 0 && faceFile.size <= 500_000) {
+    const fb = new Uint8Array(await faceFile.arrayBuffer());
+    const fm = sniffImage(fb);
+    if (fm) face = { faceMime: fm, faceData: Buffer.from(fb) };
+  }
   const [photo] = await db
     .insert(avatarPhotos)
-    .values({ memberId: member.id, mime, data: Buffer.from(bytes) })
+    .values({ memberId: member.id, mime, data: Buffer.from(bytes), ...face })
     .returning({ id: avatarPhotos.id });
   await db.update(members).set({ photoId: photo.id }).where(eq(members.id, member.id));
   if (member.photoId) {

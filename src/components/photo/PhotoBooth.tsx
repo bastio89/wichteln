@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Camera, ImagePlus, RotateCcw, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FRAMES, R, SIZE, renderAvatar, type FrameId, type View } from "./frames";
+import { FACE_SIZE, FRAMES, R, SIZE, renderAvatar, renderFace, type FrameId, type View } from "./frames";
 
 type Result = { ok: true } | { error: string };
 type Source = { img: CanvasImageSource; w: number; h: number };
@@ -211,8 +211,15 @@ export function PhotoBooth({
       renderAvatar(c.getContext("2d")!, src.img, src.w, src.h, view, frame);
       const blob = await toBlob(c);
       if (!blob) throw new Error("Bild konnte nicht erstellt werden.");
+      // Zusätzlich das Gesicht ohne Rahmen – dafür tanzt man später als Wichtel-Elfe
+      const f = document.createElement("canvas");
+      f.width = FACE_SIZE;
+      f.height = FACE_SIZE;
+      renderFace(f.getContext("2d")!, src.img, src.w, src.h, view);
+      const face = await toBlob(f);
       const fd = new FormData();
       fd.append("photo", new File([blob], "wichtel-bild", { type: blob.type }));
+      if (face) fd.append("face", new File([face], "gesicht", { type: face.type }));
       const res = await save(fd);
       if ("error" in res) return setError(res.error);
       close();

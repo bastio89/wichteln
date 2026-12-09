@@ -87,6 +87,9 @@ export const avatarPhotos = w.table("avatar_photos", {
   memberId: uuid("member_id").notNull(),
   mime: text("mime").notNull(),
   data: bytea("data").notNull(),
+  /** Nur das Gesicht ohne Rahmen (für den Wichtel-Tanz) */
+  faceMime: text("face_mime"),
+  faceData: bytea("face_data"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
 

@@ -381,3 +381,21 @@ export function renderAvatar(ctx: Ctx, src: CanvasImageSource | null, srcW: numb
   DRAW[frame](ctx);
   ctx.restore();
 }
+
+/** Nur das Gesicht im Kreis, ohne Rahmen – quadratisch (2R × 2R), Ecken transparent. Für den Wichtel-Tanz. */
+export const FACE_SIZE = 2 * R;
+export function renderFace(ctx: Ctx, src: CanvasImageSource, srcW: number, srcH: number, view: View) {
+  ctx.clearRect(0, 0, FACE_SIZE, FACE_SIZE);
+  ctx.save();
+  ctx.translate(R - CX, R - CY);
+  ctx.beginPath();
+  ctx.arc(CX, CY, R, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "#fdebd0";
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const scale = Math.max((2 * R) / srcW, (2 * R) / srcH) * view.zoom;
+  ctx.translate(CX + view.x, CY + view.y);
+  if (view.mirror) ctx.scale(-1, 1);
+  ctx.drawImage(src, (-srcW * scale) / 2, (-srcH * scale) / 2, srcW * scale, srcH * scale);
+  ctx.restore();
+}
