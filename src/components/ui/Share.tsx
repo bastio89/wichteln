@@ -1,7 +1,9 @@
 "use client";
 import clsx from "clsx";
 import { Check, Copy, MessageCircle, Share2 } from "lucide-react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
+
+const noop = () => () => {};
 
 export function whatsappUrl(text: string) {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
@@ -35,19 +37,14 @@ export function CopyButton({ text, label = "Kopieren", className }: { text: stri
 }
 
 /** Teilen per WhatsApp (oder dem Teilen-Menü des Handys). */
-export function ShareButtons({
-  text,
-  url,
-  compact,
-  dark,
-}: {
-  text: string;
-  url: string;
-  compact?: boolean;
-  dark?: boolean;
-}) {
+export function ShareButtons({ text, url, compact, dark }: { text: string; url: string; compact?: boolean; dark?: boolean }) {
   const full = `${text}\n${url}`;
-  const [canShare] = useState(() => typeof navigator !== "undefined" && typeof navigator.share === "function");
+  // Erst im Browser prüfen – sonst weicht das Server-HTML ab (Hydration-Fehler auf Handys)
+  const canShare = useSyncExternalStore(
+    noop,
+    () => typeof navigator.share === "function",
+    () => false,
+  );
   return (
     <div className="flex flex-wrap gap-2">
       <a

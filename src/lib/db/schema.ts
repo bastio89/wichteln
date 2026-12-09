@@ -82,6 +82,14 @@ export const members = w.table("members", {
   removedAt: ts("removed_at"),
 });
 
+/** Kurzlebige Geräte-Codes (nur HMAC gespeichert), um die eigene Seite auf einem weiteren Gerät zu öffnen. */
+export const deviceCodes = w.table("device_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  memberId: uuid("member_id").notNull(),
+  expiresAt: ts("expires_at").notNull(),
+  createdAt: ts("created_at").notNull().defaultNow(),
+});
+
 export const avatarPhotos = w.table("avatar_photos", {
   id: uuid("id").primaryKey().defaultRandom(),
   memberId: uuid("member_id").notNull(),

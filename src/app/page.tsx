@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getAccount } from "@/lib/auth";
 import { InstallGuide } from "@/components/install/InstallGuide";
 import { MyLinks } from "./MyLinks";
+import { ResumeForm } from "@/components/resume/ResumeForm";
 
 const FEATURES = [
   { e: "🎰", t: "Lose mit Wow-Effekt", d: "Rubbellos, Geschenk auspacken, Schneekugel schütteln oder Glücks-Automat." },
@@ -58,6 +59,18 @@ export default async function Home() {
 
       <MyLinks />
 
+      <section id="weiter" className="card mx-auto max-w-2xl scroll-mt-4 space-y-3">
+        <h2 className="font-display text-2xl font-bold">🔑 Schon eingeladen?</h2>
+        <p className="text-sm text-ink-soft">
+          Du wichtelst schon mit und willst auf diesem Gerät weitermachen? Gib deinen <b>Geräte-Code</b> ein oder füge deinen
+          persönlichen Link ein.
+        </p>
+        <ResumeForm />
+        <p className="text-xs text-ink-soft">
+          Den Geräte-Code findest du auf deiner Wichtel-Seite ganz unten unter „📱 Auf anderen Geräten &amp; als App“.
+        </p>
+      </section>
+
       <section>
         <h2 className="mb-5 text-center font-display text-3xl font-bold">Alles, was Wichteln schöner macht</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -97,7 +110,8 @@ export default async function Home() {
           <p className="mx-auto mt-1 max-w-2xl text-ink-soft">
             Wichtelwerk ist eine Web-App: Einmal auf den Home-Bildschirm gelegt, startet es mit einem Tipp wie eine richtige App –
             ohne App Store und ohne Download. Am besten machst du das auf deiner persönlichen Wichtel-Seite, dann öffnet die App
-            direkt dein Los. Auf dem iPhone kommen Erinnerungen nur so an.
+            direkt dein Los. Auf dem iPhone kommen Erinnerungen nur so an. Hast du die App von hier aus gespeichert? Dann gib oben
+            bei „Schon eingeladen?“ einfach deinen Geräte-Code ein.
           </p>
         </div>
         <InstallGuide />

@@ -25,6 +25,7 @@ import { REACTIONS, bringCategory } from "@/lib/constants";
 import { activeLive } from "@/lib/live";
 import { sniffImage } from "@/lib/image-sniff";
 import { linkPreview } from "@/lib/preview";
+import { createDeviceCode } from "@/lib/device-code";
 import { pushToMembers } from "@/lib/push";
 import { rateLimit } from "@/lib/ratelimit";
 import {
@@ -488,4 +489,18 @@ export async function removeAvatarPhotoAction(token: string): Promise<AvatarResu
   await db.delete(avatarPhotos).where(eq(avatarPhotos.memberId, member.id));
   revalidatePath(`/m/${token}`);
   return { ok: true };
+}
+
+// ================================================================== Auf anderem Gerät öffnen
+export type DeviceCodeResult = { code: string; expiresAt: string } | { error: string };
+
+/** Kurzlebiger Geräte-Code, um die eigene Seite auf einem weiteren Gerät zu öffnen (z. B. in der Handy-App). */
+export async function createDeviceCodeAction(token: string): Promise<DeviceCodeResult> {
+  const found = await memberByToken(token);
+  if (!found) return { error: "Dieser Link funktioniert nicht." };
+  if (!(await rateLimit(`devicecode:${found.member.id}`, 10, 3600))) {
+    return { error: "Zu viele Codes in kurzer Zeit. Bitte versuch es später nochmal." };
+  }
+  const { code, expiresAt } = await createDeviceCode(found.member.id);
+  return { code, expiresAt: expiresAt.toISOString() };
 }

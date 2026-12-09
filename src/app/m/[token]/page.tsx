@@ -35,7 +35,9 @@ import {
 import { Countdown } from "@/components/ui/Countdown";
 import { CopyButton } from "@/components/ui/Share";
 import { ThemeSetter } from "@/components/ThemeSetter";
-import { linkAccountAction, removeAvatarPhotoAction, saveAvatarPhotoAction } from "./actions";
+import { createDeviceCodeAction, linkAccountAction, removeAvatarPhotoAction, saveAvatarPhotoAction } from "./actions";
+import { CleanWelcomeParam, DevicePanel } from "./devices";
+import { qrDataUrl } from "@/lib/qr";
 import { Avatar, avatarSrc } from "@/components/ui/Avatar";
 import { PhotoBooth } from "@/components/photo/PhotoBooth";
 import { PushToggle, RememberLink } from "./client";
@@ -72,8 +74,15 @@ function InvalidLink() {
   );
 }
 
-export default async function MemberPage({ params }: { params: Promise<{ token: string }> }) {
+export default async function MemberPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ token: string }>;
+  searchParams: Promise<{ willkommen?: string }>;
+}) {
   const { token } = await params;
+  const welcome = (await searchParams).willkommen === "1";
   const found = await memberByToken(token);
   if (!found) {
     await rateLimit(`badlink:${await clientIp()}`, 30, 600);
@@ -201,6 +210,7 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
   const account = await getAccount();
   const origin = await appOrigin();
   const myUrl = `${origin}/m/${token}`;
+  const myQr = await qrDataUrl(myUrl);
 
   // Mitbring-Liste: bis einen Tag nach dem Fest
   const showBring =
@@ -311,6 +321,20 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         )}
       </section>
 
+      {welcome && <CleanWelcomeParam />}
+      {welcome && (
+        <section className="card space-y-2 border-2 border-secondary">
+          <p className="font-display text-2xl font-bold">🎉 Willkommen, {member.name}!</p>
+          <p>
+            Das ist deine persönliche Wichtel-Seite – ohne Passwort, nur über deinen Link. Damit du sie jederzeit wiederfindest,
+            leg sie am besten gleich <b>als App auf deinen Home-Bildschirm</b> oder nimm sie auf ein anderes Gerät mit.
+          </p>
+          <a href="#geraete" className="btn btn-secondary btn-sm">
+            📱 So geht&apos;s
+          </a>
+        </section>
+      )}
+
       {live && (
         <Link
           href={`/m/${token}/live`}
@@ -377,16 +401,20 @@ export default async function MemberPage({ params }: { params: Promise<{ token: 
         </section>
       )}
 
-      <section className="card space-y-4">
-        <h2 className="font-display text-2xl font-bold">🔖 Damit du wieder herfindest</h2>
+      <section id="geraete" className="card scroll-mt-4 space-y-4">
+        <h2 className="font-display text-2xl font-bold">📱 Auf anderen Geräten &amp; als App</h2>
         <p className="text-sm text-ink-soft">
-          Das ist dein persönlicher Link – er gehört nur dir. Speichere ihn als Lesezeichen oder leg Wichtelwerk als App auf
-          deinen Home-Bildschirm.
+          Deine Wichtel-Seite hängt an deinem persönlichen Link – ein Passwort brauchst du nicht. Behalte ihn für dich: Wer ihn
+          hat, kann deine Seite öffnen. So nimmst du sie auf ein anderes Gerät mit:
         </p>
+        <DevicePanel qr={myQr} host={new URL(origin).host} createCode={createDeviceCodeAction.bind(null, token)} />
         <CopyButton text={myUrl} label="Meinen Link kopieren" />
-        <details className="group rounded-2xl bg-paper-2 p-3">
-          <summary className="cursor-pointer font-semibold">📲 So speicherst du Wichtelwerk als App</summary>
-          <div className="mt-3">
+        <details className="group rounded-2xl bg-paper-2 p-3" open={welcome}>
+          <summary className="cursor-pointer font-semibold">📲 Auf diesem Handy als App speichern</summary>
+          <div className="mt-3 space-y-2">
+            <p className="text-sm text-ink-soft">
+              Mach das direkt hier auf deiner Wichtel-Seite – dann öffnet die App beim Start gleich deine Seite.
+            </p>
             <InstallGuide />
           </div>
         </details>

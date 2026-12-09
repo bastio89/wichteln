@@ -1,5 +1,6 @@
 import { and, eq, isNull } from "drizzle-orm";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { db } from "@/lib/db";
 import { freeAvatar } from "@/lib/constants";
 import { groups, members } from "@/lib/db/schema";
@@ -70,7 +71,9 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
             <AvatarPicker name="avatar" defaultValue={freeAvatar(people.map((p) => p.avatar))} />
           </div>
           <SubmitButton className="btn-primary btn-lg w-full">Ich bin dabei! 🎉</SubmitButton>
-          <p className="text-center text-xs text-ink-soft">Kein Konto, keine E-Mail nötig. Du bekommst sofort deinen persönlichen Link.</p>
+          <p className="text-center text-xs text-ink-soft">
+            Kein Konto, keine E-Mail nötig. Du bekommst sofort deinen persönlichen Link.
+          </p>
         </ActionForm>
       ) : (
         <div className="card text-center">
@@ -78,6 +81,12 @@ export default async function JoinPage({ params }: { params: Promise<{ code: str
           <p className="text-ink-soft">Entweder wurde schon ausgelost, oder der Organisator hat das Eintragen pausiert.</p>
         </div>
       )}
+      <p className="text-center text-sm text-on-dark/80">
+        Schon dabei – auf einem anderen Gerät eingetragen oder vom Organisator angelegt?{" "}
+        <Link href="/code" className="font-bold underline">
+          Hier mit Code oder Link weitermachen
+        </Link>
+      </p>
     </div>
   );
 }
