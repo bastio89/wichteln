@@ -108,7 +108,12 @@ export async function liveByScreenToken(token: string): Promise<{ session: LiveS
 }
 
 /** Ändert den Show-Zustand atomar und stößt alle Geräte an. */
-export async function updateLive<T>(sessionId: string, fn: (state: T, session: LiveSession) => T | Promise<T>): Promise<T> {
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function updateLive<T>(
+  sessionId: string,
+  fn: (state: T, session: LiveSession, tx: Tx) => T | Promise<T>,
+): Promise<T> {
   const result = await db.transaction(async (tx) => {
     const [session] = await tx
       .select()
@@ -117,7 +122,7 @@ export async function updateLive<T>(sessionId: string, fn: (state: T, session: L
       .for("update")
       .limit(1);
     if (!session) throw new Error("Show nicht gefunden");
-    const next = await fn(session.state as T, session);
+    const next = await fn(session.state as T, session, tx);
     await tx
       .update(liveSessions)
       .set({ state: next as Record<string, unknown>, updatedAt: new Date() })
