@@ -46,8 +46,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </div>
             </header>
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-16 sm:px-6">{children}</main>
-            <footer className="pb-6 text-center text-xs text-on-dark/50 print:hidden">
-              Wichtelwerk · mit ❤️ und viel Glühwein gebaut von Sebastian Oczachowski
+            <footer className="px-6 pb-6 text-center text-xs leading-relaxed text-on-dark/50 print:hidden">
+              <span className="block sm:inline">Wichtelwerk · mit ❤️ und viel Glühwein gebaut</span>{" "}
+              <span className="block sm:inline">von Sebastian Oczachowski</span>
             </footer>
           </div>
         </FxProvider>

@@ -837,7 +837,7 @@ export function SettingsTab({ ctx }: { ctx: AdminCtx }) {
             ))}
           </div>
         </Section>
-        <div className="sticky bottom-3 z-20 flex justify-end">
+        <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 flex justify-end">
           <SubmitButton className="btn-primary btn-lg shadow-xl">Einstellungen speichern</SubmitButton>
         </div>
       </ActionForm>
