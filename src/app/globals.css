@@ -148,7 +148,11 @@ h3,
       filter 0.15s ease;
     user-select: none;
     cursor: pointer;
-    white-space: nowrap;
+    /* Kurze Beschriftungen bleiben einzeilig; zu lange brechen auf schmalen
+       Bildschirmen ausgewogen um, statt aus der Karte zu ragen. */
+    max-width: 100%;
+    text-align: center;
+    text-wrap: balance;
   }
   .btn:disabled {
     opacity: 0.55;
